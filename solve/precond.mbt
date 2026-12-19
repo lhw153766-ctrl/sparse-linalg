@@ -286,6 +286,10 @@ pub(all) enum Precond {
   Jacobi(JacobiPrecond)
   /// Incomplete LU with zero fill.
   Ilu0(Ilu0Precond)
+  /// Zero-fill incomplete Cholesky (symmetric positive definite).
+  Ic0(Ic0Precond)
+  /// Dual-threshold incomplete LU `ILUT(p, tau)`.
+  Ilut(IlutPrecond)
 } derive(Debug)
 
 ///|
@@ -298,6 +302,8 @@ pub fn Precond::apply(
     Identity => r.copy()
     Jacobi(p) => p.apply(r)
     Ilu0(p) => p.apply(r)
+    Ic0(p) => p.apply(r)
+    Ilut(p) => p.apply(r)
   }
 }
 
@@ -308,15 +314,14 @@ pub fn Precond::name(self : Precond) -> String {
     Identity => "identity"
     Jacobi(_) => "jacobi"
     Ilu0(_) => "ilu0"
+    Ic0(_) => "ic0"
+    Ilut(_) => "ilut"
   }
 }
 
 ///|
-/// Pick a preconditioner for a matrix, falling back to none when the requested
-/// one is not defined for it.
-///
-/// ILU(0) needs a full diagonal; a matrix without one is not an error worth
-/// failing a solve over, so the caller gets `Identity` instead and can decide.
+/// Pick a preconditioner for a matrix by name (`identity`, `jacobi`, `ilu0`,
+/// `ic0`, or `ilut`).
 pub fn Precond::for_matrix(
   kind : String,
   a : @csr.Csr[Double],
@@ -328,14 +333,17 @@ pub fn Precond::for_matrix(
     return Jacobi(JacobiPrecond::new(a))
   }
   if kind == "ilu0" {
-    match Ilu0Precond::new(a) {
-      p => Ilu0(p)
-    }
-  } else {
-    raise @err.SparseError::UnsupportedMatrix(
-      "Precond::for_matrix: unknown preconditioner '" +
-      kind +
-      "', expected identity, jacobi or ilu0",
-    )
+    return Ilu0(Ilu0Precond::new(a))
   }
+  if kind == "ic0" {
+    return Ic0(Ic0Precond::new(a))
+  }
+  if kind == "ilut" {
+    return Ilut(IlutPrecond::new(a))
+  }
+  raise @err.SparseError::UnsupportedMatrix(
+    "Precond::for_matrix: unknown preconditioner '" +
+    kind +
+    "', expected identity, jacobi, ilu0, ic0 or ilut",
+  )
 }
