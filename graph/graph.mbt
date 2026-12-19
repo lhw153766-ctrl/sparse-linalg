@@ -492,9 +492,9 @@ pub fn jacobi_sweeps(
   }
   let x : Array[Double] = Array::make(n, 0.0)
   for _s = 1; _s <= sweeps; _s = _s + 1 {
-    let residual = @solve.sub_vec(b, a.spmv(x))
+    let ax = a.spmv(x)
     for i = 0; i < n; i = i + 1 {
-      x[i] = x[i] + omega * residual[i] / d[i]
+      x[i] = x[i] + omega * (b[i] - ax[i]) / d[i]
     }
   }
   x
