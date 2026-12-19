@@ -1,14 +1,15 @@
 # sparse-linalg
 
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.1.2-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.2.0-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
 [![CI](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml/badge.svg)](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Numeric sparse linear algebra for MoonBit: compressed storage, sparse kernels,
-and solvers that work on matrices too large to store densely.
+fill-reducing orderings, direct and iterative solvers, preconditioners, and
+symmetric eigenvalue solvers that work on matrices too large to store densely.
 
 Package
-[`lhw153766-ctrl/sparse-linalg@0.1.2`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
+[`lhw153766-ctrl/sparse-linalg@0.2.0`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
 
 A 100,000 x 100,000 matrix with about ten non-zeros per row has 10<sup>10</sup>
 dense entries — roughly 80 GB as `Double`, which no machine you are likely to
@@ -28,13 +29,58 @@ are in place; the API may still change before 0.2.0.
 | `csr` | Compressed sparse row: `y = A x`, `y = alpha A x + beta y`, diagonal, symmetry check |
 | `csc` | Compressed sparse column: `y = A^T x`, `O(nnz)` conversions |
 | `ops` | Addition, subtraction, transposition, sparse-dense and sparse-sparse products |
-| `solve` | Sparse Cholesky, conjugate gradient, BiCGSTAB, GMRES, Jacobi and ILU(0) preconditioners |
-| `reorder` | Reverse Cuthill-McKee, bandwidth and profile measurement |
+| `solve` | Sparse Cholesky, Gilbert-Peierls sparse LU (partial pivoting + AMD), CG, BiCGSTAB, GMRES, MINRES, LSQR, Jacobi, ILU(0), IC(0), and ILUT(p, tau) preconditioners |
+| `eigen` | Symmetric Lanczos with full reorthogonalization, shift-and-invert Lanczos (via sparse LU), and power iteration |
+| `reorder` | Reverse Cuthill-McKee, Approximate Minimum Degree (AMD), vector permutation helpers, bandwidth and profile measurement |
 | `io` | Matrix Market (`.mtx`) reading and writing |
 | `graph` | Degree, adjacency construction, Laplacians, connected components, PageRank |
 | `semiring` | `BoolSemiring` and `MinPlus`, which turn the same product into reachability or shortest paths |
 
-4,900 lines of MoonBit, plus 3,600 lines of tests.
+8,955 lines of non-test MoonBit across 11 library packages and 8 examples, plus
+6,630 lines of tests (347 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
+
+## What's new in 0.2.0
+
+- **AMD fill-reducing ordering** (`reorder/amd.mbt`): quotient-graph Approximate
+  Minimum Degree ordering with element absorption, `reorder_amd`, `permute_vec`,
+  and `unpermute_vec`.
+- **Gilbert-Peierls sparse LU** (`solve/lu.mbt`): left-looking sparse LU with
+  partial/threshold pivoting, optional symmetric AMD ordering (`new_with_amd`),
+  `solve`, `solve_transpose`, `log_abs_determinant`, and `solve_lu`.
+- **IC(0) and ILUT(p, tau) preconditioners** (`solve/ilut.mbt`): zero-fill
+  incomplete Cholesky (with optional diagonal shift) and Saad Algorithm 10.6
+  dual-threshold incomplete LU, integrated into `Precond`.
+- **MINRES and LSQR** (`solve/minres_lsqr.mbt`): Paige-Saunders MINRES for
+  symmetric indefinite systems and Golub-Kahan LSQR for overdetermined,
+  underdetermined, and Tikhonov-damped rectangular sparse least squares.
+- **Sparse symmetric eigenvalues** (`eigen/lanczos.mbt`): full-reorthogonalized
+  Lanczos with EISPACK-style implicit Wilkinson-shift QR (`tql2`),
+  shift-and-invert Lanczos via AMD-ordered sparse LU, and power iteration.
+- **Expanded verification & examples**: independent dense Jacobi eigensolver
+  and dense normal-equations oracle in `integration/`, 5 new randomized
+  differential tests, and 3 new runnable examples:
+
+```text
+moon run examples/sparse_lu
+2D advection-diffusion (20x20 = 400 unknowns, nnz = 1920)
+  LU (natural) : factor nnz = 16038 (L=8019, U=8019), rel_res = 1.0604911911793198e-15
+  LU (AMD)     : factor nnz = 7560 (L=3780, U=3780, 47.13804713804714% of natural), rel_res = 5.927993754276438e-16
+  GMRES+ILU(0) : iters = 8, converged = true, rel_res = 6.1193402342243775e-12
+  GMRES+ILUT   : nnz = 4238, iters = 4, converged = true, rel_res = 6.856336040673007e-11
+
+moon run examples/spectral_partition
+Spectral partitioning of a 2-community graph (40 vertices, nnz = 366)
+  converged pairs : 3/3 in 17 iterations
+  lambda_1        : 1.1449174941446927e-15  (res = 4.06131562822854e-15)
+  lambda_2 (Fiedler): 0.2518240734737227  (res = 9.567282900328307e-15)
+  lambda_3        : 2.686248485324961  (res = 7.706956083993814e-14)
+  community recovery: 40/40
+
+moon run examples/least_squares
+Sparse least squares (120x40, nnz = 354)
+  undamped : iters = 4, converged = true, ||A^T r|| = 3.5542546247416714e-14, ||x - x_true|| = 0.020649449081973508
+  damped   : damp = 0.5, iters = 4, converged = true, ||grad|| = 3.054163442576831e-14, ||x|| = 7.674431075539919
+```
 
 ## Install
 
@@ -42,7 +88,7 @@ Add the dependency to your `moon.mod`:
 
 ```
 import {
-  "lhw153766-ctrl/sparse-linalg@0.1.2",
+  "lhw153766-ctrl/sparse-linalg@0.2.0",
 }
 ```
 
@@ -314,12 +360,14 @@ storage and the sparse product, conjugate gradient, BiCGSTAB, GMRES, ILU(0),
 sparse Cholesky, reverse Cuthill-McKee, and Matrix Market.
 
 The boundary is set out capability by capability in
-[COMPARISON.md](COMPARISON.md). In short: this project adds column storage and
-the transposed product, the sparse-sparse and sparse-dense products, genericity
-over the scalar type with two semirings, and a graph layer — none of which the
-other library has. The other library has sparse LU with Markowitz pivoting,
-TFQMR, MINRES, incomplete Cholesky, block Jacobi and SSOR preconditioning, and
-SOR, none of which this project has.
+[COMPARISON.md](COMPARISON.md) (including the 2026-12-19 registry scan of 4,596
+unique modules). In short: this project adds column storage and the transposed
+product, sparse-sparse and sparse-dense products, scalar genericity with two
+semirings, a graph layer, AMD fill-reducing ordering, Gilbert-Peierls sparse LU,
+ILUT(p, tau), LSQR for rectangular least squares, and symmetric Lanczos
+(including shift-and-invert) eigenvalues. `moonbit-circuit-solver/src/linalg`
+still uniquely offers TFQMR, block Jacobi/SSOR preconditioning, and stationary
+SOR iterations for circuit simulation.
 
 ## License
 

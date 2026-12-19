@@ -491,3 +491,203 @@ test "reordering then solving agrees with solving the original" {
     }
   }
 }
+
+///|
+test "sparse lu (plain and amd) agrees with dense solve" {
+  let rng = @integration.Rng::new(61)
+  for trial = 0; trial < 12; trial = trial + 1 {
+    let n = 6 + rng.below(12)
+    let (raw, _) = random_sparse(rng, n, 0.35)
+    // Add modest diagonal shift so random systems are nonsingular and well-scaled.
+    let diag : @coo.Coo[Double] = @coo.Coo::empty(n, n)
+    for i = 0; i < n; i = i + 1 {
+      diag.push(i, i, 2.5)
+    }
+    let a = @ops.add(raw, diag.to_csr())
+    let dense = a.to_dense()
+    let b : Array[Double] = Array::makei(n, _ => rng.uniform(-2.0, 2.0))
+    let expected = match @integration.dense_solve(dense, b, n) {
+      Some(x) => x
+      None => continue
+    }
+    let f_nat = @solve.LuFactor::new(a)
+    let f_amd = @solve.LuFactor::new_with_amd(a)
+    let x_nat = f_nat.solve(b)
+    let x_amd = f_amd.solve(b)
+    for i = 0; i < n; i = i + 1 {
+      inspect(close(x_nat[i], expected[i], 1.0e-9), content="true")
+      inspect(close(x_amd[i], expected[i], 1.0e-9), content="true")
+    }
+    // Check transpose solve against dense transposed system.
+    let dense_t : Array[Double] = Array::make(n * n, 0.0)
+    for i = 0; i < n; i = i + 1 {
+      for j = 0; j < n; j = j + 1 {
+        dense_t[j * n + i] = dense[i * n + j]
+      }
+    }
+    let exp_t = match @integration.dense_solve(dense_t, b, n) {
+      Some(x) => x
+      None => continue
+    }
+    let xt = f_amd.solve_transpose(b)
+    for i = 0; i < n; i = i + 1 {
+      inspect(close(xt[i], exp_t[i], 1.0e-9), content="true")
+    }
+  }
+}
+
+///|
+test "minres agrees with dense solve on symmetric indefinite systems" {
+  let rng = @integration.Rng::new(71)
+  for trial = 0; trial < 10; trial = trial + 1 {
+    let n = 6 + rng.below(10)
+    let (m, _) = random_sparse(rng, n, 0.35)
+    let sym = @ops.add(m, @ops.transpose(m))
+    // Shift diagonally with mixed signs to create genuine indefinite spectra.
+    let diag : @coo.Coo[Double] = @coo.Coo::empty(n, n)
+    for i = 0; i < n; i = i + 1 {
+      diag.push(i, i, if i % 2 == 0 { 4.0 } else { -4.0 })
+    }
+    let a = @ops.add(sym, diag.to_csr())
+    let dense = a.to_dense()
+    let b : Array[Double] = Array::makei(n, _ => rng.uniform(-1.0, 1.0))
+    let expected = match @integration.dense_solve(dense, b, n) {
+      Some(x) => x
+      None => continue
+    }
+    let res = @solve.minres(
+      a,
+      b,
+      options=@solve.SolverOptions::new(1.0e-11, 200),
+    )
+    inspect(res.converged, content="true")
+    for i = 0; i < n; i = i + 1 {
+      inspect(close(res.x[i], expected[i], 1.0e-8), content="true")
+    }
+  }
+}
+
+///|
+test "lsqr agrees with dense normal equations on rectangular systems" {
+  let rng = @integration.Rng::new(81)
+  for trial = 0; trial < 10; trial = trial + 1 {
+    let m = 12 + rng.below(10)
+    let n = 4 + rng.below(6)
+    let coo : @coo.Coo[Double] = @coo.Coo::empty(m, n)
+    for i = 0; i < m; i = i + 1 {
+      for j = 0; j < n; j = j + 1 {
+        if i == j || rng.uniform(0.0, 1.0) < 0.4 {
+          coo.push(
+            i,
+            j,
+            if i == j {
+              3.0 + rng.uniform(0.0, 1.0)
+            } else {
+              rng.uniform(-1.0, 1.0)
+            },
+          )
+        }
+      }
+    }
+    let a = coo.to_csr()
+    let dense = a.to_dense()
+    let b : Array[Double] = Array::makei(m, _ => rng.uniform(-2.0, 2.0))
+    let damp = if trial % 2 == 0 { 0.0 } else { 0.4 }
+    let expected = match
+      @integration.dense_least_squares(dense, m, n, b, damp) {
+      Some(x) => x
+      None => continue
+    }
+    let res = @solve.lsqr(
+      a,
+      b,
+      damp~,
+      options=@solve.SolverOptions::new(1.0e-11, 200),
+    )
+    inspect(res.converged, content="true")
+    for i = 0; i < n; i = i + 1 {
+      inspect(close(res.x[i], expected[i], 1.0e-8), content="true")
+    }
+  }
+}
+
+///|
+test "ic0 cg and ilut gmres agree with dense solve" {
+  let rng = @integration.Rng::new(91)
+  for trial = 0; trial < 8; trial = trial + 1 {
+    let n = 8 + rng.below(8)
+    let (a, dense) = random_spd(rng, n, 0.3)
+    let b : Array[Double] = Array::makei(n, _ => rng.uniform(-1.0, 1.0))
+    let expected = match @integration.dense_solve(dense, b, n) {
+      Some(x) => x
+      None => continue
+    }
+    let r_ic0 = @solve.cg(
+      a,
+      b,
+      options=@solve.SolverOptions::new(1.0e-11, 200),
+      precond=@solve.Precond::Ic0(@solve.Ic0Precond::new(a)),
+    )
+    inspect(r_ic0.converged, content="true")
+    for i = 0; i < n; i = i + 1 {
+      inspect(close(r_ic0.x[i], expected[i], 1.0e-8), content="true")
+    }
+    let r_ilut = @solve.gmres(
+      a,
+      b,
+      options=@solve.SolverOptions::new(1.0e-11, 200),
+      precond=@solve.Precond::Ilut(
+        @solve.IlutPrecond::new(a, fill=8, drop_tol=1.0e-4),
+      ),
+      restart=10,
+    )
+    inspect(r_ilut.converged, content="true")
+    for i = 0; i < n; i = i + 1 {
+      inspect(close(r_ilut.x[i], expected[i], 1.0e-8), content="true")
+    }
+  }
+}
+
+///|
+test "lanczos and shift-invert agree with dense Jacobi eigensolver" {
+  let rng = @integration.Rng::new(101)
+  for trial = 0; trial < 8; trial = trial + 1 {
+    let n = 8 + rng.below(6)
+    let (m, _) = random_sparse(rng, n, 0.35)
+    let a = @ops.add(m, @ops.transpose(m))
+    let dense = a.to_dense()
+    let all_evals = @integration.dense_sym_eigen(dense, n)
+    let lo = @eigen.lanczos(
+      a,
+      3,
+      which=@eigen.WhichEigen::SmallestAlgebraic,
+      max_iter=n,
+      tol=1.0e-10,
+    )
+    inspect(lo.converged, content="3")
+    for i = 0; i < 3; i = i + 1 {
+      inspect(close(lo.values[i], all_evals[i], 1.0e-8), content="true")
+    }
+    let hi = @eigen.lanczos(
+      a,
+      2,
+      which=@eigen.WhichEigen::LargestAlgebraic,
+      max_iter=n,
+      tol=1.0e-10,
+    )
+    inspect(hi.converged, content="2")
+    for i = 0; i < 2; i = i + 1 {
+      inspect(close(hi.values[i], all_evals[n - 1 - i], 1.0e-8), content="true")
+    }
+    // Shift-invert near midpoint eigenvalue.
+    let sigma = (all_evals[0] + all_evals[n - 1]) * 0.5 + 0.137
+    let si = @eigen.lanczos_shift_invert(a, sigma, 2, max_iter=n, tol=1.0e-10)
+    let expected_sorted = all_evals.copy()
+    expected_sorted.sort_by((x, y) => {
+      Double::abs(x - sigma).compare(Double::abs(y - sigma))
+    })
+    for i = 0; i < 2; i = i + 1 {
+      inspect(close(si.values[i], expected_sorted[i], 1.0e-7), content="true")
+    }
+  }
+}

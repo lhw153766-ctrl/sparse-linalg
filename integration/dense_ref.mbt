@@ -171,3 +171,90 @@ pub fn Rng::uniform(self : Rng, lo : Double, hi : Double) -> Double {
 pub fn Rng::below(self : Rng, n : Int) -> Int {
   self.next() % n
 }
+
+///|
+/// Dense least squares `min ||A x - b||_2^2 + damp^2 ||x||_2^2` via explicit
+/// normal equations `(A^T A + damp^2 I) x = A^T b` solved by Gaussian elimination.
+pub fn dense_least_squares(
+  a : Array[Double],
+  m : Int,
+  n : Int,
+  b : Array[Double],
+  damp : Double,
+) -> Array[Double]? {
+  let ata : Array[Double] = Array::make(n * n, 0.0)
+  let atb : Array[Double] = Array::make(n, 0.0)
+  for i = 0; i < n; i = i + 1 {
+    ata[i * n + i] = damp * damp
+    let mut rhs = 0.0
+    for r = 0; r < m; r = r + 1 {
+      rhs = rhs + a[r * n + i] * b[r]
+    }
+    atb[i] = rhs
+    for j = 0; j < n; j = j + 1 {
+      let mut acc = 0.0
+      for r = 0; r < m; r = r + 1 {
+        acc = acc + a[r * n + i] * a[r * n + j]
+      }
+      ata[i * n + j] = ata[i * n + j] + acc
+    }
+  }
+  dense_solve(ata, atb, n)
+}
+
+///|
+/// Dense symmetric eigenvalue solver via classical Jacobi rotations.
+///
+/// Shares no code path with the Lanczos tridiagonal QR solver, providing an
+/// independent oracle for small symmetric matrices. Returns eigenvalues sorted
+/// ascending.
+pub fn dense_sym_eigen(a_in : Array[Double], n : Int) -> Array[Double] {
+  let a = a_in.copy()
+  for _sweep = 0; _sweep < 100 * n + 50; _sweep = _sweep + 1 {
+    // Pick largest off-diagonal entry (p, q).
+    let mut p = 0
+    let mut q = 1
+    let mut max_off = 0.0
+    for i = 0; i < n; i = i + 1 {
+      for j = i + 1; j < n; j = j + 1 {
+        let v = Double::abs(a[i * n + j])
+        if v > max_off {
+          max_off = v
+          p = i
+          q = j
+        }
+      }
+    }
+    if max_off < 1.0e-14 {
+      break
+    }
+    let app = a[p * n + p]
+    let aqq = a[q * n + q]
+    let apq = a[p * n + q]
+    let tau = (aqq - app) / (2.0 * apq)
+    let t = if tau >= 0.0 {
+      1.0 / (tau + Double::sqrt(1.0 + tau * tau))
+    } else {
+      -1.0 / (-tau + Double::sqrt(1.0 + tau * tau))
+    }
+    let c = 1.0 / Double::sqrt(1.0 + t * t)
+    let s = t * c
+    a[p * n + p] = app - t * apq
+    a[q * n + q] = aqq + t * apq
+    a[p * n + q] = 0.0
+    a[q * n + p] = 0.0
+    for r = 0; r < n; r = r + 1 {
+      if r != p && r != q {
+        let arp = a[r * n + p]
+        let arq = a[r * n + q]
+        a[r * n + p] = c * arp - s * arq
+        a[p * n + r] = a[r * n + p]
+        a[r * n + q] = s * arp + c * arq
+        a[q * n + r] = a[r * n + q]
+      }
+    }
+  }
+  let evals : Array[Double] = Array::makei(n, i => a[i * n + i])
+  evals.sort()
+  evals
+}

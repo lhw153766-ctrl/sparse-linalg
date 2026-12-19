@@ -53,14 +53,15 @@ Capability by capability, from its generated interface:
 | Conjugate gradient | `conjugate_gradient_solve` | `cg` |
 | BiCGSTAB | `bicgstab_solve` | `bicgstab` |
 | GMRES | `gmres_solve`, `fgmres_solve` | `gmres`, restarted |
-| Other Krylov methods | **TFQMR, MINRES** | none |
-| **Warm starting** | **none** — no solver takes an initial guess | `initial?` on all three solvers |
+| Other Krylov methods | **TFQMR**, MINRES | **MINRES** (symmetric indefinite, SPD precond), **LSQR** (rectangular & Tikhonov damped) |
+| **Warm starting** | **none** — no solver takes an initial guess | `initial?` on CG, BiCGSTAB, GMRES, MINRES, and LSQR |
 | ILU(0) preconditioner | `Ilu0Preconditioner` | `Ilu0Precond` |
-| Other preconditioners | **incomplete Cholesky, block Jacobi, SSOR** | none |
+| Other preconditioners | incomplete Cholesky, **block Jacobi, SSOR** | **IC(0)** (`Ic0Precond`, optional shift), **ILUT(p, tau)** (`IlutPrecond`) |
 | Stationary iterations | **Jacobi, SOR** | none |
 | Sparse Cholesky | `sparse_cholesky_solve` | `CholeskyFactor`, with `log_determinant` and a checked constructor |
-| Sparse LU | **`factorize_sparse_lu`, with Markowitz pivoting** | none |
-| Reverse Cuthill-McKee | `reverse_cuthill_mckee` | `reverse_cuthill_mckee` |
+| Sparse LU | `factorize_sparse_lu` (Markowitz pivoting) | **`LuFactor`** (Gilbert-Peierls partial/threshold pivoting + AMD, `solve_transpose`, `log_abs_determinant`) |
+| **Eigenvalue solvers** | **none** | **`eigen`**: symmetric Lanczos (full reorthog), shift-and-invert Lanczos, power iteration |
+| Fill-reducing orderings | `reverse_cuthill_mckee` | `reverse_cuthill_mckee`, **AMD** (`approximate_minimum_degree`, `reorder_amd`) |
 | Bandwidth | `compute_matrix_bandwidth` | `bandwidth`, plus `profile` |
 | Matrix Market | `parse_matrix_market`, `serialize_matrix_market` | coordinate and array form, real, integer and pattern fields, general, symmetric and skew-symmetric symmetry; `write_matrix_market_symmetric` |
 | **Graph layer** | **none** | **degree, adjacency construction, Laplacian, normalized Laplacian, connected components, PageRank** |
@@ -139,10 +140,24 @@ round-trip test could not see.
 
 - It does not claim to be the first sparse solver in MoonBit. It is not.
 - It does not claim to replace `moonbit-circuit-solver/src/linalg`. That library
-  has sparse LU with Markowitz pivoting, TFQMR, MINRES, incomplete Cholesky,
-  block Jacobi and SSOR preconditioning, and SOR — none of which this project
-  has, and a circuit simulator is better served by it.
+  still has TFQMR, block Jacobi and SSOR preconditioning, stationary SOR
+  iterations, complex matrices, and a condition estimator tailored to SPICE
+  circuit simulation.
 - It does not claim the dense libraries are inadequate. They are the right tool
   for small dense matrices, which this project does not handle at all.
-- Reverse Cuthill-McKee is a cheap heuristic here. Minimum-degree and
-  nested-dissection orderings generally beat it, and neither is implemented.
+- Nested-dissection ordering and nonsymmetric Arnoldi/non-Hermitian eigensolvers
+  are not implemented.
+
+## 2026-12-19 registry re-audit (4,596 unique modules)
+
+Before releasing v0.2.0, the live `mooncakes.io/api/v0/modules` index (4,598
+entries, **4,596 unique modules**) was re-scanned for sparse linear algebra,
+solvers, and eigenvalue libraries:
+
+| Module | Date | Boundary vs `sparse-linalg@0.2.0` |
+|---|---|---|
+| `hp0200/moonbit-sparse-math@0.10.0` | 2026-12-18 | Sparse matrix & numerical diagnostics library for data science. Positioned around diagnostics/data science rather than direct sparse LU/Cholesky + AMD + shift-invert Lanczos. |
+| `Quietcatalpa/osqp@0.1.1` / `niceworkkiimm-ai/moon_osqp@0.2.0` | 2026-12-14 / 12-16 | Domain-specific convex QP solvers (ADMM + internal quasi-definite QDLDL), not general sparse linear/eigenvalue libraries. |
+| `CXREN/CBAKD@0.1.0` | 2026-11-06 | Dense linear algebra (`Matrix`/`Vector`, LU/Cholesky/QR/SVD/PCA). |
+| `moonbitstack/moonvec@0.2.3` | 2026-12-16 | N-dimensional dense arrays, broadcasting, ufuncs, and dense linalg. |
+| `hsy-bit/moonbit-circuit-solver@0.1.1` | 2026-09 | SPICE circuit simulator numerical backend (`src/linalg`), compared item-by-item above. |

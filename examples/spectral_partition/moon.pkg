@@ -1,0 +1,6 @@
+import {
+  "lhw153766-ctrl/sparse-linalg/graph",
+  "lhw153766-ctrl/sparse-linalg/eigen",
+}
+
+pkgtype(kind: "executable")

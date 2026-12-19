@@ -4,7 +4,7 @@
 
 name = "lhw153766-ctrl/sparse-linalg"
 
-version = "0.1.3"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -21,11 +21,18 @@ keywords = [
   "solver",
   "conjugate-gradient",
   "gmres",
+  "minres",
+  "lsqr",
   "cholesky",
+  "lu",
+  "amd",
+  "ilut",
+  "eigenvalues",
+  "lanczos",
   "numerical",
 ]
 
-description = "Numeric sparse matrix storage (COO/CSR/CSC), sparse kernels, and iterative/direct solvers for MoonBit."
+description = "Numeric sparse matrix storage (COO/CSR/CSC), sparse kernels, AMD reordering, direct (Cholesky/LU) and iterative (CG/BiCGSTAB/GMRES/MINRES/LSQR) solvers, IC(0)/ILUT preconditioners, and symmetric Lanczos eigenvalue solvers for MoonBit."
 
 preferred_target = "wasm"
 

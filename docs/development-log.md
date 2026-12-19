@@ -238,3 +238,70 @@ What that means for anyone reviewing this:
 - No 64-bit index type. `Int` is 32-bit, so a matrix with more than about two
   billion stored entries cannot be addressed. That is far beyond the intended
   range but it is a real ceiling.
+
+## v0.2.0 (2026-12-19)
+
+A major numerical expansion adding five cohesive modules on top of v0.1.3
+(3,603 new standalone lines across `reorder/amd.mbt`, `solve/lu.mbt`,
+`solve/ilut.mbt`, `solve/minres_lsqr.mbt`, `eigen/lanczos.mbt`, their unit
+tests, and three new runnable examples, plus +288 lines in `integration/`).
+
+### Architectural change: acyclic package layering
+
+Adding `LuFactor::new_with_amd` required `solve` to import `reorder`, which
+revealed an existing cycle (`solve -> reorder -> graph -> solve`). Inspecting
+the usages showed `graph/graph.mbt` only called `@solve.sub_vec` once (in
+`jacobi_sweeps`), while `graph/graph_test.mbt` called `@solve.relative_residual`,
+`@solve.solve_cholesky`, and `@solve.cg`. Replacing that single subtraction in
+`graph/graph.mbt` and moving `solve` to `for "test"` in `graph/moon.pkg`
+restored a strictly acyclic layering:
+`types -> coo/csr/csc -> graph -> reorder -> solve -> eigen -> integration`.
+
+### Algorithms added and choices made
+
+- **AMD ordering (`reorder/amd.mbt`)**: quotient-graph Approximate Minimum
+  Degree on the symmetrized pattern `A + A^T` with element absorption and
+  intrusive doubly linked degree buckets. On a 30-node arrow matrix it reduces
+  symbolic Cholesky factor size from 465 entries (full lower triangle) to 59
+  entries (zero fill-in). Note that when 28 of 29 spokes are eliminated, hub 0
+  and the remaining spoke form a `K2` clique with equal degree 1, so the hub
+  naturally lands at position 28 (or 29) — both give zero fill-in.
+- **Gilbert-Peierls sparse LU (`solve/lu.mbt`)**: iterative postorder DFS reach
+  (avoiding recursion limits on deep graphs), sparse triangular solve over the
+  reach set, threshold partial pivoting (`pivot_tol` in `(0, 1]`), optional
+  symmetric AMD ordering (`new_with_amd`), `solve_transpose`, and signed
+  `log_abs_determinant`. On the 20x20 advection-diffusion example (400 unknowns,
+  1,920 non-zeros), AMD reduced factor size from 16,038 to 7,560 entries
+  (47.1% of natural ordering) with relative residual `5.93e-16`.
+- **IC(0) and ILUT(p, tau) (`solve/ilut.mbt`)**: IC(0) uses two-pointer sparse
+  merges over sorted lower-triangular CSR rows (optional diagonal shift).
+  ILUT(p, tau) implements Saad Algorithm 10.6 using a binary min-heap to keep
+  eliminated columns `k < i` in exact ascending order even under fill-in. On
+  the advection-diffusion example, `GMRES+ILUT` converged in 4 iterations
+  against 8 for `GMRES+ILU(0)`.
+- **MINRES and LSQR (`solve/minres_lsqr.mbt`)**: Paige-Saunders MINRES rejects
+  non-symmetric matrices and non-SPD preconditioners (`Ilu0`/`Ilut` or negative
+  `r^T M^-1 r`). Paige-Saunders LSQR handles overdetermined, square, and
+  underdetermined matrices with optional Tikhonov damping `damp`, verifying
+  either consistent residual (`damp == 0`) or normal-equation relative residual
+  `||A^T r - damp^2 x|| / (||A||_F ||r|| + damp^2 ||x||)` with true sparse
+  products.
+- **Symmetric Lanczos eigenvalues (`eigen/lanczos.mbt`)**: EISPACK-style
+  implicit Wilkinson-shift QR (`tql2`) paired with two-pass Classical
+  Gram-Schmidt full reorthogonalization and invariant-subspace breakdown
+  restarts. `lanczos_shift_invert` reuses `LuFactor::new_with_amd` on
+  `A - sigma I`. Verified against analytical 1D/2D Dirichlet Laplacian spectra,
+  Fiedler vector community recovery (40/40 on `examples/spectral_partition`),
+  and an independent dense cyclic Jacobi eigensolver in `integration/`.
+
+### Updated verification and remaining limitations
+
+- Five new randomized differential tests in `integration/differential_test.mbt`
+  compare `LuFactor` (plain & AMD, `solve` & `solve_transpose`), `minres`,
+  `lsqr` (undamped & damped), `Ic0`+CG / `Ilut`+GMRES, and `lanczos` /
+  `lanczos_shift_invert` against independent dense implementations
+  (`dense_solve`, `dense_least_squares`, `dense_sym_eigen`). Total: 347/347
+  passing across `wasm`, `wasm-gc`, `js`, and `native`.
+- Remaining limitations: nonsymmetric eigenvalue solvers (Arnoldi/IRAM),
+  nested-dissection ordering, complex scalars, and 64-bit indices remain out of
+  scope.
