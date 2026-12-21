@@ -100,4 +100,56 @@ test "bench factorisation" (b : @bench.T) {
       _ => ()
     }
   })
+  b.bench(name="sparse lu (AMD) factorise, 900 unknowns", fn() {
+    b.keep(@solve.LuFactor::new_with_amd(a).nnz()) catch {
+      _ => ()
+    }
+  })
+  let lu = @solve.LuFactor::new_with_amd(a)
+  b.bench(name="lu solve, factor already computed", fn() {
+    b.keep(lu.solve(rhs)) catch {
+      _ => ()
+    }
+  })
+}
+
+///|
+test "bench v0.3 preconditioners and Krylov solvers" (b : @bench.T) {
+  let k = 30
+  let a = bench_grid(k)
+  let n = k * k
+  let rhs : Array[Double] = Array::make(n, 1.0)
+  let opts = @solve.SolverOptions::new(1.0e-10, 5000)
+  b.bench(name="cg + jacobi, 900 unknowns", fn() {
+    try {
+      let p = @solve.Precond::Jacobi(@solve.JacobiPrecond::new(a))
+      b.keep(@solve.cg(a, rhs, options=opts, precond=p).iterations)
+    } catch {
+      _ => ()
+    }
+  })
+  b.bench(name="cg + ssor (omega=1.2), 900 unknowns", fn() {
+    try {
+      let p = @solve.Precond::Ssor(@solve.SsorPrecond::new(a, omega=1.2))
+      b.keep(@solve.cg(a, rhs, options=opts, precond=p).iterations)
+    } catch {
+      _ => ()
+    }
+  })
+  b.bench(name="cg + ic0, 900 unknowns", fn() {
+    try {
+      let p = @solve.Precond::Ic0(@solve.Ic0Precond::new(a))
+      b.keep(@solve.cg(a, rhs, options=opts, precond=p).iterations)
+    } catch {
+      _ => ()
+    }
+  })
+  b.bench(name="gmres + ilut, 900 unknowns", fn() {
+    try {
+      let p = @solve.Precond::Ilut(@solve.IlutPrecond::new(a))
+      b.keep(@solve.gmres(a, rhs, options=opts, precond=p).iterations)
+    } catch {
+      _ => ()
+    }
+  })
 }

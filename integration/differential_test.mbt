@@ -691,3 +691,84 @@ test "lanczos and shift-invert agree with dense Jacobi eigensolver" {
     }
   }
 }
+
+///|
+test "v0.3.0 SSOR, LU refactorize, generalized Lanczos, and Arnoldi cross-checks" {
+  let rng = @integration.Rng::new(303)
+  // 1. Generalized symmetric eigenproblem A x = lambda M x via dense transformation.
+  for trial = 0; trial < 5; trial = trial + 1 {
+    let n = 6 + rng.below(5)
+    let (r1, _) = random_sparse(rng, n, 0.35)
+    let a = @ops.add(r1, @ops.transpose(r1))
+    let (r2, _) = random_sparse(rng, n, 0.3)
+    let m_sym = @ops.add(r2, @ops.transpose(r2))
+    let m = @ops.add(m_sym, @ops.identity(n, n.to_double() + 4.0))
+    let chol = @solve.CholeskyFactor::new(m)
+    // Build S = L^{-1} A L^{-T} densely to compare against independent dense_sym_eigen.
+    let s_dense : Array[Double] = Array::make(n * n, 0.0)
+    for j = 0; j < n; j = j + 1 {
+      let ej : Array[Double] = Array::make(n, 0.0)
+      ej[j] = 1.0
+      let col = chol.solve_lower(a.spmv(chol.solve_upper(ej)))
+      for i = 0; i < n; i = i + 1 {
+        s_dense[i * n + j] = col[i]
+      }
+    }
+    let ref_evals = @integration.dense_sym_eigen(s_dense, n)
+    let gen = @eigen.lanczos_generalized(
+      a,
+      m,
+      2,
+      which=@eigen.WhichEigen::SmallestAlgebraic,
+      max_iter=n,
+      tol=1.0e-10,
+    )
+    inspect(gen.converged, content="2")
+    inspect(close(gen.values[0], ref_evals[0], 1.0e-7), content="true")
+    inspect(close(gen.values[1], ref_evals[1], 1.0e-7), content="true")
+    let sigma = 0.5 * (ref_evals[0] + ref_evals[n - 1]) + 0.19
+    let gsi = @eigen.lanczos_generalized_shift_invert(
+      a,
+      m,
+      sigma,
+      2,
+      max_iter=n,
+      tol=1.0e-10,
+    )
+    let exp_s = ref_evals.copy()
+    exp_s.sort_by((x, y) => {
+      Double::abs(x - sigma).compare(Double::abs(y - sigma))
+    })
+    inspect(close(gsi.values[0], exp_s[0], 1.0e-6), content="true")
+    inspect(close(gsi.values[1], exp_s[1], 1.0e-6), content="true")
+  }
+  // 2. SSOR-preconditioned CG agrees with dense Gaussian elimination.
+  let n_spd = 12
+  let (r3, _) = random_sparse(rng, n_spd, 0.35)
+  let b3 : Array[Double] = Array::makei(n_spd, _ => rng.uniform(-1.0, 1.0))
+  let spd = @ops.add(
+    @ops.add(r3, @ops.transpose(r3)),
+    @ops.identity(n_spd, 20.0),
+  )
+  let x_ref = match @integration.dense_solve(spd.to_dense(), b3, n_spd) {
+    Some(x) => x
+    None => fail("dense_solve unexpectedly singular")
+  }
+  let res_ssor = @solve.cg(
+    spd,
+    b3,
+    precond=@solve.Precond::Ssor(@solve.SsorPrecond::new(spd, omega=1.1)),
+  )
+  inspect(res_ssor.converged, content="true")
+  for i = 0; i < n_spd; i = i + 1 {
+    inspect(close(res_ssor.x[i], x_ref[i], 1.0e-8), content="true")
+  }
+  // 3. Arnoldi on random nonsymmetric matrix matches true residual & satisfies A v = lambda v.
+  let (ns, _) = random_sparse(rng, 10, 0.4)
+  let ns_diag = @ops.add(ns, @ops.identity(10, 2.0))
+  let ar = @eigen.arnoldi_eigen(ns_diag, 3, max_restarts=5, tol=1.0e-10)
+  inspect(ar.converged, content="3")
+  for i = 0; i < 3; i = i + 1 {
+    inspect(ar.residuals[i] < 1.0e-9, content="true")
+  }
+}

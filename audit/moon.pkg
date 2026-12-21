@@ -7,6 +7,8 @@ import {
   "lhw153766-ctrl/sparse-linalg/graph",
   "lhw153766-ctrl/sparse-linalg/io",
   "lhw153766-ctrl/sparse-linalg/solve",
+  "lhw153766-ctrl/sparse-linalg/reorder",
+  "lhw153766-ctrl/sparse-linalg/eigen",
   "lhw153766-ctrl/sparse-linalg/semiring",
   "lhw153766-ctrl/sparse-linalg/ops",
 } for "test"
