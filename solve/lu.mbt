@@ -537,6 +537,51 @@ pub fn LuFactor::solve_transpose(
 }
 
 ///|
+/// Solve multiple right-hand sides `A x_j = b_j` reusing the same LU factor.
+pub fn LuFactor::solve_multi(
+  self : LuFactor,
+  bs : Array[Array[Double]],
+) -> Array[Array[Double]] raise @err.SparseError {
+  let out : Array[Array[Double]] = Array(capacity=bs.length())
+  for b in bs {
+    out.push(self.solve(b))
+  }
+  out
+}
+
+///|
+/// Refactorize an updated square matrix `a` while reusing the cached symmetric
+/// fill-reducing ordering (`col_perm`, if any) from `self`.
+///
+/// Numeric Gilbert-Peierls partial pivoting is still performed so pivoting
+/// remains stable across Newton or time-stepping updates where entry values
+/// change sign or magnitude.
+pub fn LuFactor::refactorize(
+  self : LuFactor,
+  a : @csr.Csr[Double],
+  pivot_tol? : Double = 1.0,
+) -> LuFactor raise @err.SparseError {
+  if a.nrows() != a.ncols() {
+    raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
+  }
+  if a.nrows() != self.n {
+    raise @err.SparseError::DimensionMismatch(
+      "LuFactor::refactorize: matrix dimension " +
+      a.nrows().to_string() +
+      " does not match factor dimension " +
+      self.n.to_string(),
+    )
+  }
+  match self.col_perm {
+    None => lu_factor_core(a, pivot_tol, None)
+    Some(p) => {
+      let ordered = @reorder.permute(a, p)
+      lu_factor_core(ordered, pivot_tol, Some(p.copy()))
+    }
+  }
+}
+
+///|
 /// Factorize with AMD ordering and solve `A x = b` in a single call.
 pub fn solve_lu(
   a : @csr.Csr[Double],

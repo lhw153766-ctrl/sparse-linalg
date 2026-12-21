@@ -396,6 +396,99 @@ pub fn CholeskyFactor::reconstruct(
 }
 
 ///|
+/// Solve the lower-triangular system `L y = b`.
+pub fn CholeskyFactor::solve_lower(
+  self : CholeskyFactor,
+  b : Array[Double],
+) -> Array[Double] raise @err.SparseError {
+  let n = self.n
+  if b.length() != n {
+    raise @err.SparseError::DimensionMismatch(
+      "CholeskyFactor::solve_lower: b has length " +
+      b.length().to_string() +
+      ", expected " +
+      n.to_string(),
+    )
+  }
+  for i = 0; i < n; i = i + 1 {
+    if !is_finite_val(b[i]) {
+      raise @err.SparseError::UnsupportedMatrix(
+        "CholeskyFactor::solve_lower: right-hand side contains non-finite value",
+      )
+    }
+  }
+  let cp = self.col_ptr
+  let counts = self.counts
+  let ri = self.row_idx
+  let va = self.vals
+  let y = b.copy()
+  for j = 0; j < n; j = j + 1 {
+    let d = va[cp[j]]
+    if d == 0.0 {
+      raise @err.SparseError::SingularPivot(j, d)
+    }
+    y[j] = y[j] / d
+    let yj = y[j]
+    for p = cp[j] + 1; p < cp[j] + counts[j]; p = p + 1 {
+      y[ri[p]] = y[ri[p]] - va[p] * yj
+    }
+  }
+  if !is_finite_vector(y) {
+    raise @err.SparseError::UnsupportedMatrix(
+      "CholeskyFactor::solve_lower: solution overflowed floating-point range",
+    )
+  }
+  y
+}
+
+///|
+/// Solve the upper-triangular system `L^T x = y`.
+pub fn CholeskyFactor::solve_upper(
+  self : CholeskyFactor,
+  y_in : Array[Double],
+) -> Array[Double] raise @err.SparseError {
+  let n = self.n
+  if y_in.length() != n {
+    raise @err.SparseError::DimensionMismatch(
+      "CholeskyFactor::solve_upper: y has length " +
+      y_in.length().to_string() +
+      ", expected " +
+      n.to_string(),
+    )
+  }
+  for i = 0; i < n; i = i + 1 {
+    if !is_finite_val(y_in[i]) {
+      raise @err.SparseError::UnsupportedMatrix(
+        "CholeskyFactor::solve_upper: right-hand side contains non-finite value",
+      )
+    }
+  }
+  let cp = self.col_ptr
+  let counts = self.counts
+  let ri = self.row_idx
+  let va = self.vals
+  let y = y_in.copy()
+  for jj = 0; jj < n; jj = jj + 1 {
+    let j = n - 1 - jj
+    let mut acc = y[j]
+    for p = cp[j] + 1; p < cp[j] + counts[j]; p = p + 1 {
+      acc = acc - va[p] * y[ri[p]]
+    }
+    let d = va[cp[j]]
+    if d == 0.0 {
+      raise @err.SparseError::SingularPivot(j, d)
+    }
+    y[j] = acc / d
+  }
+  if !is_finite_vector(y) {
+    raise @err.SparseError::UnsupportedMatrix(
+      "CholeskyFactor::solve_upper: solution overflowed floating-point range",
+    )
+  }
+  y
+}
+
+///|
 /// Factorise and solve in one call, for a single right-hand side.
 pub fn solve_cholesky(
   a : @csr.Csr[Double],

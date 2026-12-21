@@ -9,4 +9,5 @@ import {
 
 import {
   "moonbitlang/core/bench",
+  "lhw153766-ctrl/sparse-linalg/coo",
 } for "test"

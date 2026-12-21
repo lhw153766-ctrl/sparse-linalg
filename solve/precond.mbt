@@ -290,6 +290,8 @@ pub(all) enum Precond {
   Ic0(Ic0Precond)
   /// Dual-threshold incomplete LU `ILUT(p, tau)`.
   Ilut(IlutPrecond)
+  /// Symmetric Successive Over-Relaxation (SPD for `0 < omega < 2` on SPD `A`).
+  Ssor(SsorPrecond)
 } derive(Debug)
 
 ///|
@@ -304,6 +306,7 @@ pub fn Precond::apply(
     Ilu0(p) => p.apply(r)
     Ic0(p) => p.apply(r)
     Ilut(p) => p.apply(r)
+    Ssor(p) => p.apply(r)
   }
 }
 
@@ -316,12 +319,13 @@ pub fn Precond::name(self : Precond) -> String {
     Ilu0(_) => "ilu0"
     Ic0(_) => "ic0"
     Ilut(_) => "ilut"
+    Ssor(_) => "ssor"
   }
 }
 
 ///|
 /// Pick a preconditioner for a matrix by name (`identity`, `jacobi`, `ilu0`,
-/// `ic0`, or `ilut`).
+/// `ic0`, `ilut`, or `ssor`).
 pub fn Precond::for_matrix(
   kind : String,
   a : @csr.Csr[Double],
@@ -341,9 +345,12 @@ pub fn Precond::for_matrix(
   if kind == "ilut" {
     return Ilut(IlutPrecond::new(a))
   }
+  if kind == "ssor" {
+    return Ssor(SsorPrecond::new(a))
+  }
   raise @err.SparseError::UnsupportedMatrix(
     "Precond::for_matrix: unknown preconditioner '" +
     kind +
-    "', expected identity, jacobi, ilu0, ic0 or ilut",
+    "', expected identity, jacobi, ilu0, ic0, ilut or ssor",
   )
 }

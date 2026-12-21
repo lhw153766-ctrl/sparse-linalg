@@ -4,7 +4,7 @@
 //   square linear systems `A x = b` using a three-term Lanczos recurrence and
 //   Givens QR on the resulting tridiagonal matrix. Optional preconditioner must
 //   be symmetric positive definite (`Identity`, `Jacobi` with positive diagonal,
-//   or `Ic0`).
+//   `Ic0`, or `Ssor`).
 // - `lsqr` (Paige & Saunders 1982): solves general rectangular least-squares
 //   problems `min_x ||A x - b||_2^2 + damp^2 ||x||_2^2` via Golub-Kahan
 //   bidiagonalization without explicitly forming `A^T A`.
