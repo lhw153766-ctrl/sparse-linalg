@@ -1,0 +1,9 @@
+import {
+  "lhw153766-ctrl/sparse-linalg/coo",
+  "lhw153766-ctrl/sparse-linalg/solve",
+  "lhw153766-ctrl/sparse-linalg/eigen",
+  "lhw153766-ctrl/sparse-linalg/types" @err,
+  "moonbitlang/core/math",
+}
+
+pkgtype(kind: "executable")

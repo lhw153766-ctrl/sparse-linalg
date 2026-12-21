@@ -1,6 +1,6 @@
 # sparse-linalg
 
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.2.0-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.3.0-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
 [![CI](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml/badge.svg)](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
@@ -9,7 +9,7 @@ fill-reducing orderings, direct and iterative solvers, preconditioners, and
 symmetric eigenvalue solvers that work on matrices too large to store densely.
 
 Package
-[`lhw153766-ctrl/sparse-linalg@0.2.0`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
+[`lhw153766-ctrl/sparse-linalg@0.3.0`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
 
 A 100,000 x 100,000 matrix with about ten non-zeros per row has 10<sup>10</sup>
 dense entries — roughly 80 GB as `Double`, which no machine you are likely to
@@ -17,8 +17,9 @@ be sitting at will allocate. The same matrix in compressed sparse row form
 holds about 10<sup>6</sup> entries, a few megabytes. Every routine here works on
 that second representation.
 
-**Status:** early. The storage formats, kernels, solvers and graph algorithms
-are in place; the API may still change before 0.2.0.
+**Status:** active. Storage formats, sparse kernels, direct/iterative solvers,
+preconditioners, symmetric/generalized Lanczos, and nonsymmetric Arnoldi
+eigensolvers are tested across `wasm`, `wasm-gc`, `js`, and `native`.
 
 ## What is here
 
@@ -29,15 +30,54 @@ are in place; the API may still change before 0.2.0.
 | `csr` | Compressed sparse row: `y = A x`, `y = alpha A x + beta y`, diagonal, symmetry check |
 | `csc` | Compressed sparse column: `y = A^T x`, `O(nnz)` conversions |
 | `ops` | Addition, subtraction, transposition, sparse-dense and sparse-sparse products |
-| `solve` | Sparse Cholesky, Gilbert-Peierls sparse LU (partial pivoting + AMD), CG, BiCGSTAB, GMRES, MINRES, LSQR, Jacobi, ILU(0), IC(0), and ILUT(p, tau) preconditioners |
-| `eigen` | Symmetric Lanczos with full reorthogonalization, shift-and-invert Lanczos (via sparse LU), and power iteration |
+| `solve` | Sparse Cholesky (with `solve_lower`/`solve_upper`), Gilbert-Peierls sparse LU (partial pivoting + AMD, `solve_multi`, `refactorize`), CG, BiCGSTAB, GMRES, MINRES, LSQR, Jacobi, ILU(0), IC(0), ILUT(p, tau), and SSOR preconditioners |
+| `eigen` | Symmetric Lanczos with full reorthogonalization, shift-and-invert Lanczos, generalized symmetric Lanczos (`A x = λ M x`, Cholesky and shift-and-invert), nonsymmetric Arnoldi (`hqr2` real Schur decomposition), and power iteration |
 | `reorder` | Reverse Cuthill-McKee, Approximate Minimum Degree (AMD), vector permutation helpers, bandwidth and profile measurement |
 | `io` | Matrix Market (`.mtx`) reading and writing |
 | `graph` | Degree, adjacency construction, Laplacians, connected components, PageRank |
 | `semiring` | `BoolSemiring` and `MinPlus`, which turn the same product into reachability or shortest paths |
 
-8,955 lines of non-test MoonBit across 11 library packages and 8 examples, plus
-6,630 lines of tests (347 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
+10,515 lines of non-test MoonBit across 11 library packages and 9 examples, plus
+7,227 lines of tests (357 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
+
+## What's new in 0.3.0
+
+- **SSOR preconditioner** (`solve/ssor.mbt`): `SsorPrecond` (`0 < omega < 2`),
+  integrated into `Precond::Ssor` and `Precond::for_matrix("ssor", a)`. SPD on
+  SPD matrices, usable with CG, MINRES, BiCGSTAB, and GMRES.
+- **LU factor reuse** (`solve/lu.mbt`): `LuFactor::solve_multi` for multiple
+  right-hand sides and `LuFactor::refactorize` reusing the cached AMD ordering
+  with full Gilbert-Peierls partial pivoting.
+- **Cholesky triangular helpers** (`solve/cholesky.mbt`): public
+  `solve_lower` and `solve_upper`.
+- **Generalized symmetric eigenvalues** (`eigen/generalized.mbt`):
+  `lanczos_generalized` (`L^{-1} A L^{-T}` via sparse Cholesky of SPD `M`) and
+  `lanczos_generalized_shift_invert` (M-orthogonal Lanczos via AMD-ordered
+  sparse LU on `A - σ M`).
+- **Nonsymmetric Arnoldi eigensolver** (`eigen/arnoldi.mbt`): full-reorthogonalized
+  Arnoldi with explicit restarts, EISPACK `hqr2` real Schur decomposition
+  (`H Z = Z T`), and quasi-triangular real/complex eigenvector extraction.
+- **Round-6 adversarial audit** (`audit/round6_v02_test.mbt`): exercises
+  empty/`1×1`/singular/NaN/dimension-mismatch/omega/preconditioner edge cases
+  across all v0.2.0 and v0.3.0 modules.
+- **Runnable example** (`examples/arnoldi_and_generalized`):
+
+```text
+moon run examples/arnoldi_and_generalized
+1. 2D advection-diffusion (8x8 = 64 unknowns, Pe=1.5) via Arnoldi
+   converged = 4/4 in 144 matvecs
+   lambda_0 = 2.1206147584270663 + 1.7129274485995651i  (res = 5.1889248923812805e-12)
+   lambda_1 = 2.1206147584270663 + -1.7129274485995651i  (res = 5.1889248923812805e-12)
+   lambda_2 = 2.120614758428182 + 2.1012165780322243i  (res = 1.3514401690556777e-13)
+   lambda_3 = 2.120614758428182 + -2.1012165780322243i  (res = 1.3514401690556777e-13)
+2. 1D FEM consistent-mass rod K x = lambda M x (24 DOFs)
+   converged = 3/3 in 24 iters
+   lambda_0 = 0.01581215856877291  (err = 2.7998436902265667e-15, res = 6.306191811766956e-15)
+   lambda_1 = 0.0634986533968474  (err = 3.70536934468646e-15, res = 5.63874822773524e-15)
+   lambda_2 = 0.14381338873458624  (err = 1.9984014443252818e-15, res = 4.730903327472848e-15)
+3. 20x20 Poisson CG iterations (tol=1e-10)
+   identity = 40, ssor(1.5) = 20, ic0 = 23
+```
 
 ## What's new in 0.2.0
 
@@ -88,7 +128,7 @@ Add the dependency to your `moon.mod`:
 
 ```
 import {
-  "lhw153766-ctrl/sparse-linalg@0.2.0",
+  "lhw153766-ctrl/sparse-linalg@0.3.0",
 }
 ```
 
@@ -192,7 +232,7 @@ let ranks = @graph.page_rank(link_matrix)
 
 ## Examples
 
-Three runnable programs, each printing what it computed so the output can be
+Nine runnable programs, each printing what it computed so the output can be
 checked by eye:
 
 ```
@@ -201,6 +241,10 @@ moon run examples/reordering
 moon run examples/reachability
 moon run examples/pagerank
 moon run examples/matrix_market
+moon run examples/sparse_lu
+moon run examples/spectral_partition
+moon run examples/least_squares
+moon run examples/arnoldi_and_generalized
 ```
 
 `examples/poisson` solves the 2D Poisson equation on a 100x100 grid (9,604
@@ -239,6 +283,22 @@ entries:
 | `spmv_add`, 1000x1000 | 12.46 µs |
 | `spmv` CSR, 10000x10000, 29,998 stored entries | 129.32 µs |
 
+Solver & preconditioner benchmarks (`moon bench -p lhw153766-ctrl/sparse-linalg/solve --release`, measured 2026-12-21):
+
+| benchmark | time (mean ± σ) |
+|---|---|
+| `cg cold start, 1600 unknowns` | 4.66 ms ± 194.22 µs |
+| `cg warm start, same system` | 3.28 ms ± 127.44 µs |
+| `cg cold, ilu0 preconditioned` | 4.63 ms ± 34.84 µs |
+| `sparse cholesky factorise, 900 unknowns` | 2.35 ms ± 22.90 µs |
+| `cholesky solve, factor already computed` | 227.40 µs ± 2.72 µs |
+| `sparse lu (AMD) factorise, 900 unknowns` | 5.76 ms ± 36.87 µs |
+| `lu solve, factor already computed` | 94.53 µs ± 1.23 µs |
+| `cg + jacobi, 900 unknowns` | 2.40 ms ± 19.24 µs |
+| `cg + ssor (omega=1.2), 900 unknowns` | 2.09 ms ± 30.21 µs |
+| `cg + ic0, 900 unknowns` | 2.02 ms ± 13.74 µs |
+| `gmres + ilut, 900 unknowns` | 3.57 ms ± 48.80 µs |
+
 ## Warm starting
 
 A solver can start from a previous solution, which is what a time-stepping loop
@@ -264,8 +324,10 @@ moon test  --target all
 moon fmt --check
 ```
 
-315 tests, passing on `wasm`, `wasm-gc`, `js` and `native`. CI runs the same
-commands on Linux, macOS and Windows.
+357 tests, passing on `wasm`, `wasm-gc`, `js` and `native`. CI runs the same
+commands on Linux, macOS and Windows (`moon fmt --check` is advisory because
+rolling-latest upstream `moon fmt` introduces newer migration rules such as
+`Int` -> `Int32` than the pinned local toolchain).
 
 Three kinds of test are used, and the distinction matters:
 
@@ -366,7 +428,7 @@ product, sparse-sparse and sparse-dense products, scalar genericity with two
 semirings, a graph layer, AMD fill-reducing ordering, Gilbert-Peierls sparse LU,
 ILUT(p, tau), LSQR for rectangular least squares, and symmetric Lanczos
 (including shift-and-invert) eigenvalues. `moonbit-circuit-solver/src/linalg`
-still uniquely offers TFQMR, block Jacobi/SSOR preconditioning, and stationary
+still uniquely offers TFQMR, block Jacobi preconditioning, and stationary
 SOR iterations for circuit simulation.
 
 ## License

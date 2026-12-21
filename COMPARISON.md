@@ -56,11 +56,11 @@ Capability by capability, from its generated interface:
 | Other Krylov methods | **TFQMR**, MINRES | **MINRES** (symmetric indefinite, SPD precond), **LSQR** (rectangular & Tikhonov damped) |
 | **Warm starting** | **none** — no solver takes an initial guess | `initial?` on CG, BiCGSTAB, GMRES, MINRES, and LSQR |
 | ILU(0) preconditioner | `Ilu0Preconditioner` | `Ilu0Precond` |
-| Other preconditioners | incomplete Cholesky, **block Jacobi, SSOR** | **IC(0)** (`Ic0Precond`, optional shift), **ILUT(p, tau)** (`IlutPrecond`) |
+| Other preconditioners | incomplete Cholesky, **block Jacobi**, SSOR | **IC(0)** (`Ic0Precond`, optional shift), **ILUT(p, tau)** (`IlutPrecond`), **SSOR** (`SsorPrecond`) |
 | Stationary iterations | **Jacobi, SOR** | none |
 | Sparse Cholesky | `sparse_cholesky_solve` | `CholeskyFactor`, with `log_determinant` and a checked constructor |
-| Sparse LU | `factorize_sparse_lu` (Markowitz pivoting) | **`LuFactor`** (Gilbert-Peierls partial/threshold pivoting + AMD, `solve_transpose`, `log_abs_determinant`) |
-| **Eigenvalue solvers** | **none** | **`eigen`**: symmetric Lanczos (full reorthog), shift-and-invert Lanczos, power iteration |
+| Sparse LU | `factorize_sparse_lu` (Markowitz pivoting) | **`LuFactor`** (Gilbert-Peierls partial/threshold pivoting + AMD, `solve_transpose`, `solve_multi`, `refactorize`, `log_abs_determinant`) |
+| **Eigenvalue solvers** | **none** | **`eigen`**: symmetric Lanczos (full reorthog), shift-and-invert Lanczos, **generalized symmetric Lanczos (`A x = λ M x`)**, **nonsymmetric Arnoldi (`hqr2` real Schur)**, power iteration |
 | Fill-reducing orderings | `reverse_cuthill_mckee` | `reverse_cuthill_mckee`, **AMD** (`approximate_minimum_degree`, `reorder_amd`) |
 | Bandwidth | `compute_matrix_bandwidth` | `bandwidth`, plus `profile` |
 | Matrix Market | `parse_matrix_market`, `serialize_matrix_market` | coordinate and array form, real, integer and pattern fields, general, symmetric and skew-symmetric symmetry; `write_matrix_market_symmetric` |
@@ -125,8 +125,8 @@ stored entries where a dense matrix would hold 250,000.
 `integration/` contains a dense reference implementation written separately from
 the textbook definitions: one flat row-major array with no index arrays at all,
 Gaussian elimination with partial pivoting, and an independently written
-Cholesky. Thirteen randomised differential tests run every sparse routine
-against it.
+Cholesky. Twenty-two differential tests in `integration/differential_test.mbt`
+run every sparse routine against it.
 
 This matters because of how sparse code fails. A wrong `row_ptr` entry still
 produces a number, the result is still lower triangular, and it still looks like
@@ -140,13 +140,13 @@ round-trip test could not see.
 
 - It does not claim to be the first sparse solver in MoonBit. It is not.
 - It does not claim to replace `moonbit-circuit-solver/src/linalg`. That library
-  still has TFQMR, block Jacobi and SSOR preconditioning, stationary SOR
+  still has TFQMR, block Jacobi preconditioning, stationary SOR
   iterations, complex matrices, and a condition estimator tailored to SPICE
   circuit simulation.
 - It does not claim the dense libraries are inadequate. They are the right tool
   for small dense matrices, which this project does not handle at all.
-- Nested-dissection ordering and nonsymmetric Arnoldi/non-Hermitian eigensolvers
-  are not implemented.
+- Nested-dissection ordering, complex scalars, and 64-bit indices are not
+  implemented.
 
 ## 2026-12-19 registry re-audit (4,596 unique modules)
 

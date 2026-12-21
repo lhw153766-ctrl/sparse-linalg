@@ -302,6 +302,46 @@ restored a strictly acyclic layering:
   `lanczos_shift_invert` against independent dense implementations
   (`dense_solve`, `dense_least_squares`, `dense_sym_eigen`). Total: 347/347
   passing across `wasm`, `wasm-gc`, `js`, and `native`.
-- Remaining limitations: nonsymmetric eigenvalue solvers (Arnoldi/IRAM),
-  nested-dissection ordering, complex scalars, and 64-bit indices remain out of
-  scope.
+- Remaining limitations: nested-dissection ordering, complex scalars, and
+  64-bit indices remain out of scope.
+
+## v0.3.0 (2026-12-21)
+
+Expanded `sparse-linalg` from 15,585 to **17,742** MoonBit lines (10,515
+non-test + 7,227 test; 357/357 passing across `wasm`, `wasm-gc`, `js`, and
+`native`):
+
+- **`solve/ssor.mbt`**: `SsorPrecond` (`0 < omega < 2`, SPD on SPD matrices),
+  integrated into `Precond::Ssor` and `Precond::for_matrix("ssor", a)`. On a
+  20x20 Poisson grid (`tol = 1e-10`), `cg + ssor(1.5)` converges in **20**
+  iterations vs **23** for `ic0` and **40** unpreconditioned.
+- **`solve/lu.mbt` & `solve/cholesky.mbt`**: added `LuFactor::solve_multi`,
+  `LuFactor::refactorize` (reusing cached AMD ordering with full partial
+  pivoting), and public `CholeskyFactor::solve_lower` / `solve_upper`.
+- **`eigen/generalized.mbt`**: `lanczos_generalized` (via sparse Cholesky of
+  SPD `M`) and `lanczos_generalized_shift_invert` (M-orthogonal Lanczos via
+  AMD-ordered sparse LU on `A - σ M`). On the 24-DOF FEM consistent-mass rod,
+  all 3 lowest modes match the exact analytical eigenvalues to `<= 3.71e-15`.
+- **`eigen/arnoldi.mbt`**: full-reorthogonalized Arnoldi with explicit restarts,
+  EISPACK `hqr2` real Schur decomposition (`H Z = Z T`), and quasi-triangular
+  complex eigenvector back-substitution. On the 8x8 2D advection-diffusion
+  matrix (`Pe = 1.5`), all 4 leftmost complex-conjugate eigenvalues converge in
+  144 matvecs with residuals `1.35e-13` to `5.19e-12`.
+- **`audit/round6_v02_test.mbt`**: round-6 adversarial audit covering empty,
+  1x1, singular, non-finite, dimension-mismatch, and invalid-parameter inputs
+  across all v0.2.0 and v0.3.0 routines.
+- **`solve/bench_test.mbt`**: added `moon bench --release` benchmarks for AMD
+  sparse LU, Jacobi/SSOR/IC(0)-CG, and ILUT-GMRES (recorded in `README.md`).
+
+### Real bug caught during v0.3.0 verification
+
+- **Stale subdiagonal entries in `hessenberg_schur` (`eigen/arnoldi.mbt`).**
+  Testing `||H Z - Z T||` on a 5x5 cyclic permutation matrix (5th roots of
+  unity) revealed `max_err = 2.18e-10` with `T[4, 1] = 5.91e-11` and
+  `T[4, 2] = 4.88e-10`, even though `Z^T Z = I` and all 5 eigenvalues matched
+  to `1e-16`. In the Householder bulge-chasing step (`k > m`), the row update
+  started at `j = k`, leaving `h[k+1, k-1]` and `h[k+2, k-1]` at their
+  pre-reflection values instead of zeroing them; when row 4 deflated early on
+  the next iteration, those stale entries remained in `T`. Explicitly zeroing
+  `h[k+1, k-1]` (and `h[k+2, k-1]` when `k < n - 1`) for `k != m` restored
+  `||H Z - Z T|| < 1e-12`.
