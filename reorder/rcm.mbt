@@ -156,6 +156,9 @@ pub fn reverse_cuthill_mckee(
   // Queue reused across components; `head` walks it and `order` grows with it,
   // so the BFS order and the output order are the same array.
   let mut component = 0
+  // Reused scratch buffer for per-vertex neighbour collections (avoids one
+  // allocation per visited vertex in the hot BFS loop).
+  let neighbours : Array[Int] = []
   while component < n {
     // Start from the unvisited vertex of lowest degree.
     let mut start = -1
@@ -177,7 +180,7 @@ pub fn reverse_cuthill_mckee(
       head = head + 1
       // Collect this vertex's unvisited neighbours, then take them in
       // increasing degree order.
-      let neighbours : Array[Int] = Array(capacity=rp[u + 1] - rp[u])
+      neighbours.clear()
       for k = rp[u]; k < rp[u + 1]; k = k + 1 {
         let v = ci[k]
         if v != u && !visited[v] {

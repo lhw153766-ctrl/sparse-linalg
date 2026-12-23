@@ -37,8 +37,8 @@ eigensolvers are tested across `wasm`, `wasm-gc`, `js`, and `native`.
 | `graph` | Degree, adjacency construction, Laplacians, connected components, PageRank |
 | `semiring` | `BoolSemiring` and `MinPlus`, which turn the same product into reachability or shortest paths |
 
-10,746 lines of non-test MoonBit across 11 library packages and 9 examples, plus
-8,274 lines of tests (364 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
+10,749 lines of non-test MoonBit across 11 library packages and 9 examples, plus
+8,469 lines of tests (364 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
 
 ## What's new in 0.3.0
 
@@ -299,6 +299,21 @@ Solver & preconditioner benchmarks (`moon bench -p lhw153766-ctrl/sparse-linalg/
 | `cg + ic0, 900 unknowns` | 2.02 ms ± 13.74 µs |
 | `gmres + ilut, 900 unknowns` | 3.57 ms ± 48.80 µs |
 
+Reorder and eigensolver benchmarks (`moon bench -p lhw153766-ctrl/sparse-linalg/reorder --target wasm-gc --release` and `.../eigen --target wasm-gc --release`, measured 2026-12-23):
+
+| benchmark | time (mean ± σ) |
+|---|---|
+| `RCM 30x30 grid (900 nodes)` | 26.47 µs ± 1.16 µs |
+| `AMD 30x30 grid (900 nodes)` | 623.28 µs ± 42.99 µs |
+| `RCM 301-node star` | 7.41 µs ± 311.64 ns |
+| `AMD 301-node star` | 139.01 µs ± 6.21 µs |
+| `lanczos, 2 smallest, 196-node grid` | 3.40 ms ± 166.37 µs |
+| `lanczos_shift_invert, near 0, 196-node grid` | 686.04 µs ± 41.09 µs |
+| `lanczos_generalized M=I, 196-node grid` | 3.46 ms ± 102.68 µs |
+| `arnoldi_eigen, 2 largest, 196-node grid` | 2.86 ms ± 26.76 µs |
+
+Local hotspot optimization (no algorithmic or accuracy change): `reverse_cuthill_mckee` now reuses one scratch neighbour array across the BFS loop instead of allocating a fresh array for every visited vertex. Measured before → after (`wasm-gc --release`): RCM on the 30x30 grid `29.01 µs → 26.47 µs`, RCM on the 301-node star `8.74 µs → 7.41 µs` (AMD numbers changed only within run-to-run noise).
+
 ## Warm starting
 
 A solver can start from a previous solution, which is what a time-stepping loop
@@ -438,9 +453,9 @@ Apache-2.0. See [LICENSE](LICENSE).
 ## Development log
 
 [docs/development-log.md](docs/development-log.md) records the design decisions
-and trade-offs, the six bugs that were found while building this and how each
-one was caught, the verification strategy, and the known limitations — including
-the ones that are still sharp edges.
+and trade-offs, the bugs found while building and during the adversarial audit
+rounds and how each one was caught, the verification strategy, and the known
+limitations — including the ones that are still sharp edges.
 
 ## How this relates to the other MoonBit numerical libraries
 
