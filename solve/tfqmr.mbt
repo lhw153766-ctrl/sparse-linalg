@@ -91,7 +91,7 @@ pub fn tfqmr(
             )
           }
           if !is_finite_vector(x0) {
-            raise @err.SparseError::UnsupportedMatrix(
+            tfqmr_fail(
               "starting_point: initial guess contains non-finite values",
             )
           }
@@ -104,15 +104,11 @@ pub fn tfqmr(
         x[i] = @math.scalbn(res.x[i], eb)
       }
       if !is_finite_vector(x) {
-        raise @err.SparseError::UnsupportedMatrix(
-          "tfqmr: rescaled solution overflowed floating-point range",
-        )
+        tfqmr_fail("tfqmr: rescaled solution overflowed floating-point range")
       }
       let true_res = relative_residual(a, x, b)
       if !is_finite_val(true_res) {
-        raise @err.SparseError::UnsupportedMatrix(
-          "tfqmr: rescaled solution has non-finite relative residual",
-        )
+        tfqmr_fail("tfqmr: rescaled solution has non-finite relative residual")
       }
       return {
         x,
@@ -125,7 +121,7 @@ pub fn tfqmr(
   let x = starting_point(a, initial)
   let nb = norm2(b)
   if !is_finite_val(nb) {
-    raise @err.SparseError::UnsupportedMatrix(
+    tfqmr_fail(
       "tfqmr: right-hand side norm is non-finite or overflows floating-point representation",
     )
   }
@@ -154,33 +150,23 @@ pub fn tfqmr(
   let d : Array[Double] = Array::make(n, 0.0)
   let mut tau = norm2(r)
   if !is_finite_val(tau) {
-    raise @err.SparseError::UnsupportedMatrix(
-      "tfqmr: numerical breakdown: residual norm is non-finite",
-    )
+    tfqmr_fail("tfqmr: numerical breakdown: residual norm is non-finite")
   }
   if tau == 0.0 {
-    raise @err.SparseError::UnsupportedMatrix(
-      "tfqmr: numerical breakdown: residual norm underflowed to zero",
-    )
+    tfqmr_fail("tfqmr: numerical breakdown: residual norm underflowed to zero")
   }
   let mut theta = 0.0
   let mut eta = 0.0
   let mut rho_1 = dot(rstar, r)
   if !is_finite_val(rho_1) {
-    raise @err.SparseError::UnsupportedMatrix(
-      "tfqmr: numerical breakdown: initial rho is non-finite",
-    )
+    tfqmr_fail("tfqmr: numerical breakdown: initial rho is non-finite")
   }
   if rho_1 == 0.0 {
-    raise @err.SparseError::UnsupportedMatrix(
-      "tfqmr: numerical breakdown: initial rho became zero",
-    )
+    tfqmr_fail("tfqmr: numerical breakdown: initial rho became zero")
   }
   let mut u_hat = precond.apply(u)
   if !is_finite_vector(u_hat) {
-    raise @err.SparseError::UnsupportedMatrix(
-      "tfqmr: preconditioner produced non-finite vector",
-    )
+    tfqmr_fail("tfqmr: preconditioner produced non-finite vector")
   }
   let mut au_hat = a.spmv(u_hat)
   let v = au_hat.copy()
@@ -193,20 +179,20 @@ pub fn tfqmr(
     if first_half {
       let vr = dot(rstar, v)
       if !is_finite_val(vr) {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: (r0*, v) is non-finite at iteration " +
           iterations.to_string(),
         )
       }
       if vr == 0.0 {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: (r0*, v) became zero at iteration " +
           iterations.to_string(),
         )
       }
       alpha = rho_1 / vr
       if !is_finite_val(alpha) || alpha == 0.0 {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: alpha is non-finite or zero at iteration " +
           iterations.to_string(),
         )
@@ -219,7 +205,7 @@ pub fn tfqmr(
     // w <- w - alpha * A M^-1 u (cached u_hat / au_hat).
     axpy(-alpha, au_hat, w)
     if !is_finite_vector(w) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: w is non-finite at iteration " +
         iterations.to_string(),
       )
@@ -227,7 +213,7 @@ pub fn tfqmr(
     // d <- u_hat + (theta^2 / alpha) * eta * d.
     let factor = theta * theta / alpha * eta
     if !is_finite_val(factor) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: direction scaling is non-finite at iteration " +
         iterations.to_string(),
       )
@@ -236,21 +222,21 @@ pub fn tfqmr(
       d[i] = u_hat[i] + factor * d[i]
     }
     if !is_finite_vector(d) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: direction is non-finite at iteration " +
         iterations.to_string(),
       )
     }
     // Quasi-minimal residual rotation.
     if tau == 0.0 || !is_finite_val(tau) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: tau is non-finite or zero at iteration " +
         iterations.to_string(),
       )
     }
     theta = norm2(w) / tau
     if !is_finite_val(theta) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: theta is non-finite at iteration " +
         iterations.to_string(),
       )
@@ -260,7 +246,7 @@ pub fn tfqmr(
     tau = tau * (theta * c)
     eta = c * c * alpha
     if !is_finite_val(eta) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: eta is non-finite at iteration " +
         iterations.to_string(),
       )
@@ -268,7 +254,7 @@ pub fn tfqmr(
     // x <- x + eta * d, r <- r - eta * A d.
     axpy(eta, d, x)
     if !is_finite_vector(x) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: iterate is non-finite at iteration " +
         iterations.to_string(),
       )
@@ -277,7 +263,7 @@ pub fn tfqmr(
     axpy(-eta, ad, r)
     let est = norm2(r) / nb
     if !is_finite_val(est) {
-      raise @err.SparseError::UnsupportedMatrix(
+      tfqmr_fail(
         "tfqmr: numerical breakdown: recursive residual is non-finite at iteration " +
         iterations.to_string(),
       )
@@ -294,7 +280,7 @@ pub fn tfqmr(
       u = u_cand
       u_hat = precond.apply(u)
       if !is_finite_vector(u_hat) {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: preconditioner produced non-finite vector at iteration " +
           iterations.to_string(),
         )
@@ -306,26 +292,26 @@ pub fn tfqmr(
       let rho_2 = rho_1
       let rho_new = dot(rstar, w)
       if !is_finite_val(rho_new) {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: rho is non-finite at iteration " +
           iterations.to_string(),
         )
       }
       if rho_new == 0.0 {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: rho became zero at iteration " +
           iterations.to_string(),
         )
       }
       if rho_2 == 0.0 {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: previous rho is zero at iteration " +
           iterations.to_string(),
         )
       }
       let beta = rho_new / rho_2
       if !is_finite_val(beta) {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: beta is non-finite at iteration " +
           iterations.to_string(),
         )
@@ -337,7 +323,7 @@ pub fn tfqmr(
       }
       let new_hat = precond.apply(u_new)
       if !is_finite_vector(new_hat) {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: preconditioner produced non-finite vector at iteration " +
           iterations.to_string(),
         )
@@ -347,7 +333,7 @@ pub fn tfqmr(
         v[i] = new_au[i] + beta * (au_hat[i] + beta * v[i])
       }
       if !is_finite_vector(v) {
-        raise @err.SparseError::UnsupportedMatrix(
+        tfqmr_fail(
           "tfqmr: numerical breakdown: v is non-finite at iteration " +
           iterations.to_string(),
         )
@@ -360,9 +346,15 @@ pub fn tfqmr(
   }
   let final_res = relative_residual(a, x, b)
   if !is_finite_vector(x) || !is_finite_val(final_res) {
-    raise @err.SparseError::UnsupportedMatrix(
+    tfqmr_fail(
       "tfqmr: numerical breakdown: iterate or verified residual is non-finite",
     )
   }
   { x, iterations, residual: final_res, converged: false, }
+}
+
+///|
+/// Raise a TFQMR breakdown or validation error as `UnsupportedMatrix`.
+fn tfqmr_fail(message : String) -> Unit raise @err.SparseError {
+  raise @err.SparseError::UnsupportedMatrix(message)
 }
