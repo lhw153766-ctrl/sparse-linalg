@@ -772,3 +772,211 @@ test "v0.3.0 SSOR, LU refactorize, generalized Lanczos, and Arnoldi cross-checks
     inspect(ar.residuals[i] < 1.0e-9, content="true")
   }
 }
+
+///|
+fn v04_max_diff(a : Array[Double], b : Array[Double]) -> Double {
+  let mut worst = 0.0
+  for i = 0; i < a.length(); i = i + 1 {
+    let d = Double::abs(a[i] - b[i])
+    if d > worst {
+      worst = d
+    }
+  }
+  worst
+}
+
+///|
+fn v04_pascal(n : Int) -> @csr.Csr[Double] raise @err.SparseError {
+  let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
+  for i = 0; i < n; i = i + 1 {
+    for j = 0; j < n; j = j + 1 {
+      let mut c = 1.0
+      for k = 1; k <= i; k = k + 1 {
+        c = c * (j + k).to_double() / k.to_double()
+      }
+      coo.push(i, j, c)
+    }
+  }
+  coo.to_csr()
+}
+
+///|
+test "v0.4.0 solve_refined agrees with dense_solve and improves ill-conditioned accuracy" {
+  let rng = @integration.Rng::new(404)
+  for _trial = 0; _trial < 12; _trial = _trial + 1 {
+    let n = 6 + rng.below(7)
+    let (raw, _) = random_sparse(rng, n, 0.3)
+    let a = @ops.add(raw, @ops.identity(n, 4.0))
+    let dense = a.to_dense()
+    let b : Array[Double] = Array::makei(n, _ => rng.uniform(-2.0, 2.0))
+    let x_dense = match @integration.dense_solve(dense, b, n) {
+      Some(x) => x
+      None => fail("dense_solve unexpectedly singular")
+    }
+    let f = @solve.LuFactor::new(a)
+    let x_single = f.solve(b)
+    let r_single = @solve.relative_residual(a, x_single, b)
+    let (x_ref, r_ref) = f.solve_refined(a, b, max_steps=3)
+    inspect(r_ref <= r_single, content="true")
+    inspect(r_ref <= 1.0e-12, content="true")
+    inspect(v04_max_diff(x_ref, x_dense) < 1.0e-8, content="true")
+    inspect(
+      Double::abs(r_ref - @solve.relative_residual(a, x_ref, b)) < 1.0e-15,
+      content="true",
+    )
+  }
+  // Ill-conditioned integer symmetric Pascal matrix with exact x = ones.
+  let n = 7
+  let pascal = v04_pascal(n)
+  let dense_p = pascal.to_dense()
+  let x_true : Array[Double] = Array::make(n, 1.0)
+  let b = pascal.spmv(x_true)
+  let f = @solve.LuFactor::new(pascal)
+  let x_single = f.solve(b)
+  let (x_ref, r_ref) = f.solve_refined(pascal, b, max_steps=3)
+  let x_dense = match @integration.dense_solve(dense_p, b, n) {
+    Some(x) => x
+    None => fail("dense_solve unexpectedly singular")
+  }
+  let e_single = v04_max_diff(x_single, x_true)
+  let e_ref = v04_max_diff(x_ref, x_true)
+  inspect(e_ref < e_single, content="true")
+  inspect(e_ref < 1.0e-10, content="true")
+  inspect(r_ref < @solve.relative_residual(pascal, x_single, b), content="true")
+  inspect(v04_max_diff(x_ref, x_dense) < 1.0e-8, content="true")
+}
+
+///|
+test "v0.4.0 LDLT (natural and AMD) matches dense_solve, MINRES, and dense eigen inertia" {
+  let rng = @integration.Rng::new(405)
+  for trial = 0; trial < 8; trial = trial + 1 {
+    let n = 6 + rng.below(5)
+    let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
+    // Symmetric diagonally dominant indefinite matrix with alternating signs.
+    for i = 0; i < n; i = i + 1 {
+      let sign = if (i + trial) % 2 == 0 { 1.0 } else { -1.0 }
+      coo.push(i, i, sign * (3.0 + rng.uniform(0.0, 1.0)))
+    }
+    for i = 0; i < n; i = i + 1 {
+      for j = i + 1; j < n; j = j + 1 {
+        if rng.uniform(0.0, 1.0) < 0.25 {
+          let v = rng.uniform(-0.2, 0.2)
+          coo.push(i, j, v)
+          coo.push(j, i, v)
+        }
+      }
+    }
+    let a = coo.to_csr()
+    let dense = a.to_dense()
+    let b : Array[Double] = Array::makei(n, _ => rng.uniform(-1.0, 1.0))
+    let x_dense = match @integration.dense_solve(dense, b, n) {
+      Some(x) => x
+      None => fail("dense_solve unexpectedly singular")
+    }
+    let f_nat = @solve.LdltFactor::new(a)
+    let f_chk = @solve.LdltFactor::new_checked(a)
+    let f_amd = @solve.LdltFactor::new_with_amd(a)
+    let x_nat = f_nat.solve(b)
+    let x_chk = f_chk.solve(b)
+    let x_amd = f_amd.solve(b)
+    inspect(v04_max_diff(x_nat, x_dense) < 1.0e-8, content="true")
+    inspect(v04_max_diff(x_chk, x_dense) < 1.0e-8, content="true")
+    inspect(v04_max_diff(x_amd, x_dense) < 1.0e-8, content="true")
+    inspect(@solve.relative_residual(a, x_amd, b) < 1.0e-12, content="true")
+    // Dense independent eigenvalue solve determines Sylvester inertia.
+    let evals = @integration.dense_sym_eigen(dense, n)
+    let mut pos = 0
+    let mut neg = 0
+    let mut zero = 0
+    for ev in evals {
+      if ev > 1.0e-7 {
+        pos = pos + 1
+      } else if ev < -1.0e-7 {
+        neg = neg + 1
+      } else {
+        zero = zero + 1
+      }
+    }
+    inspect(zero, content="0")
+    let (p_nat, n_nat, z_nat) = f_nat.inertia()
+    let (p_chk, n_chk, z_chk) = f_chk.inertia()
+    let (p_amd, n_amd, z_amd) = f_amd.inertia()
+    inspect(p_nat == pos && n_nat == neg && z_nat == zero, content="true")
+    inspect(p_chk == pos && n_chk == neg && z_chk == zero, content="true")
+    inspect(p_amd == pos && n_amd == neg && z_amd == zero, content="true")
+    // MINRES on the same symmetric indefinite system.
+    let mr = @solve.minres(
+      a,
+      b,
+      options=@solve.SolverOptions::new(1.0e-11, 1000),
+    )
+    inspect(mr.converged, content="true")
+    inspect(v04_max_diff(mr.x, x_dense) < 1.0e-7, content="true")
+  }
+  // Random saddle-point matrix [[H, B^T], [B, 0]] with guaranteed full-rank B.
+  let p = 4
+  let q = 3
+  let n = p + q
+  let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
+  for i = 0; i < p; i = i + 1 {
+    coo.push(i, i, 4.0 + rng.uniform(0.0, 1.0))
+  }
+  for i = 0; i < p; i = i + 1 {
+    for j = i + 1; j < p; j = j + 1 {
+      let v = rng.uniform(-0.1, 0.1)
+      coo.push(i, j, v)
+      coo.push(j, i, v)
+    }
+  }
+  for r = 0; r < q; r = r + 1 {
+    for c = 0; c < p; c = c + 1 {
+      let v = if r == c { 1.0 } else { rng.uniform(-0.2, 0.2) }
+      coo.push(p + r, c, v)
+      coo.push(c, p + r, v)
+    }
+  }
+  let saddle = coo.to_csr()
+  let dense_s = saddle.to_dense()
+  let bs : Array[Double] = Array::makei(n, _ => rng.uniform(-1.0, 1.0))
+  let xs_dense = match @integration.dense_solve(dense_s, bs, n) {
+    Some(x) => x
+    None => fail("dense_solve unexpectedly singular on saddle point")
+  }
+  let fs = @solve.LdltFactor::new_with_amd(saddle)
+  let xs = fs.solve(bs)
+  inspect(v04_max_diff(xs, xs_dense) < 1.0e-8, content="true")
+  let (ps, ns, zs) = fs.inertia()
+  inspect(ps == p && ns == q && zs == 0, content="true")
+}
+
+///|
+test "v0.4.0 TFQMR matches dense_solve and GMRES with identity, ILU0, and ILUT" {
+  let rng = @integration.Rng::new(406)
+  for _trial = 0; _trial < 10; _trial = _trial + 1 {
+    let n = 6 + rng.below(7)
+    let (raw, _) = random_sparse(rng, n, 0.28)
+    let a = @ops.add(raw, @ops.identity(n, 6.0))
+    let dense = a.to_dense()
+    let b : Array[Double] = Array::makei(n, _ => rng.uniform(-2.0, 2.0))
+    let x_dense = match @integration.dense_solve(dense, b, n) {
+      Some(x) => x
+      None => fail("dense_solve unexpectedly singular")
+    }
+    let opts = @solve.SolverOptions::new(1.0e-11, 1000)
+    let g = @solve.gmres(a, b, options=opts, restart=n)
+    inspect(g.converged, content="true")
+    inspect(v04_max_diff(g.x, x_dense) < 1.0e-8, content="true")
+    let preconds : Array[@solve.Precond] = [
+      @solve.Precond::Identity,
+      @solve.Precond::Ilu0(@solve.Ilu0Precond::new(a)),
+      @solve.Precond::Ilut(@solve.IlutPrecond::new(a)),
+    ]
+    for p in preconds {
+      let res = @solve.tfqmr(a, b, options=opts, precond=p)
+      inspect(res.converged, content="true")
+      inspect(res.residual <= 1.0e-11, content="true")
+      inspect(v04_max_diff(res.x, x_dense) < 1.0e-7, content="true")
+      inspect(v04_max_diff(res.x, g.x) < 1.0e-7, content="true")
+    }
+  }
+}
