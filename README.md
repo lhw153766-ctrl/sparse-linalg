@@ -1,15 +1,17 @@
 # sparse-linalg
 
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.3.0-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.4.0-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
 [![CI](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml/badge.svg)](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Numeric sparse linear algebra for MoonBit: compressed storage, sparse kernels,
-fill-reducing orderings, direct and iterative solvers, preconditioners, and
-symmetric eigenvalue solvers that work on matrices too large to store densely.
+fill-reducing orderings, direct and iterative solvers (including sparse LDL^T
+with inertia and TFQMR), preconditioners, and symmetric, generalized, and
+nonsymmetric eigenvalue solvers that work on matrices too large to store
+densely.
 
 Package
-[`lhw153766-ctrl/sparse-linalg@0.3.0`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
+[`lhw153766-ctrl/sparse-linalg@0.4.0`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
 
 A 100,000 x 100,000 matrix with about ten non-zeros per row has 10<sup>10</sup>
 dense entries — roughly 80 GB as `Double`, which no machine you are likely to
@@ -18,8 +20,9 @@ holds about 10<sup>6</sup> entries, a few megabytes. Every routine here works on
 that second representation.
 
 **Status:** active. Storage formats, sparse kernels, direct/iterative solvers,
-preconditioners, symmetric/generalized Lanczos, and nonsymmetric Arnoldi
-eigensolvers are tested across `wasm`, `wasm-gc`, `js`, and `native`.
+indefinite direct/iterative solvers (LDL^T, MINRES, TFQMR), LU iterative
+refinement, preconditioners, symmetric/generalized Lanczos, and nonsymmetric
+Arnoldi eigensolvers are tested across `wasm`, `wasm-gc`, `js`, and `native`.
 
 ## What is here
 
@@ -30,15 +33,76 @@ eigensolvers are tested across `wasm`, `wasm-gc`, `js`, and `native`.
 | `csr` | Compressed sparse row: `y = A x`, `y = alpha A x + beta y`, diagonal, symmetry check |
 | `csc` | Compressed sparse column: `y = A^T x`, `O(nnz)` conversions |
 | `ops` | Addition, subtraction, transposition, sparse-dense and sparse-sparse products |
-| `solve` | Sparse Cholesky (with `solve_lower`/`solve_upper`), Gilbert-Peierls sparse LU (partial pivoting + AMD, `solve_multi`, `refactorize`), CG, BiCGSTAB, GMRES, MINRES, LSQR, Jacobi, ILU(0), IC(0), ILUT(p, tau), and SSOR preconditioners |
+| `solve` | Sparse Cholesky (with `solve_lower`/`solve_upper`, `log_determinant`), Gilbert-Peierls sparse LU (partial pivoting + AMD, `solve_transpose`, `solve_multi`, `refactorize`, `log_abs_determinant`, iterative refinement `solve_refined`), sparse symmetric indefinite LDL^T (`LdltFactor` with AMD, `inertia`, `log_abs_determinant`, `solve_multi`), CG, BiCGSTAB, GMRES, MINRES, LSQR, TFQMR, Jacobi, ILU(0), IC(0), ILUT(p, tau), and SSOR preconditioners |
 | `eigen` | Symmetric Lanczos with full reorthogonalization, shift-and-invert Lanczos, generalized symmetric Lanczos (`A x = λ M x`, Cholesky and shift-and-invert), nonsymmetric Arnoldi (`hqr2` real Schur decomposition), and power iteration |
 | `reorder` | Reverse Cuthill-McKee, Approximate Minimum Degree (AMD), vector permutation helpers, bandwidth and profile measurement |
 | `io` | Matrix Market (`.mtx`) reading and writing |
 | `graph` | Degree, adjacency construction, Laplacians, connected components, PageRank |
 | `semiring` | `BoolSemiring` and `MinPlus`, which turn the same product into reachability or shortest paths |
 
-10,749 lines of non-test MoonBit across 11 library packages and 9 examples, plus
-8,469 lines of tests (364 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
+11,903 lines of non-test MoonBit (11 library packages, the `integration/`
+dense reference support, and 10 examples), plus 9,848 lines of tests (**381
+tests** passing on `wasm`, `wasm-gc`, `js`, and `native`).
+
+## What's new in 0.4.0
+
+- **LU iterative refinement** (`solve/lu.mbt`): `LuFactor::solve_refined(a, b,
+  max_steps?, tol?) -> (Array[Double], Double)` starts from `self.solve(b)`,
+  forms the compensated residual `r = b - A x`, solves `A dx = r` with the same
+  factor, and accepts `x + dx` only when the true compensated relative residual
+  strictly decreases. On an ill-conditioned signed-Pascal system it improves
+  the solution error from `1.71e-10` to `0` (residual `0`).
+- **Sparse symmetric indefinite LDL^T** (`solve/ldlt.mbt`): `LdltFactor` with
+  `new`, symmetry-checking `new_checked`, and AMD-ordered `new_with_amd`;
+  `solve`, `solve_multi`, `nnz`, `inertia() -> (pos, neg, zero)`,
+  `log_abs_determinant() -> (log|det|, sign)`. On a 12x12 saddle-point system
+  it reports inertia `(8, 4, 0)`, factor `nnz = 43`, residual `1.25e-13` and
+  max solution error `9.09e-13` (MINRES agrees to `5.22e-16` residual).
+- **TFQMR solver** (`solve/tfqmr.mbt`): transpose-free quasi-minimal residual
+  (Freund 1993 / Saad Algorithm 7.8) for general square systems, supporting
+  every `Precond` variant, warm starts, and extreme-scale normalization
+  (subnormal up-scaling, guarded huge down-scaling, and power-of-two RHS
+  scaling), with compensated true-residual verification. On a 10x10
+  convection-diffusion system (`n = 100`, `Pe = 1.5`, `tol = 1e-10`): identity
+  BiCGSTAB 28 / GMRES 49 / TFQMR 52 iterations; ILU(0) 8 / 13 / 14; ILUT
+  2 / 3 / 3.
+- **Round-8 adversarial audit** (`audit/round8_v04_test.mbt`): 4 tests covering
+  `solve_refined` invalid parameters/overflow candidates/non-improving updates,
+  `LdltFactor` symmetry/singularity/scaling/overflow/solve_multi, and `tfqmr`
+  validation, preconditioners, budget exhaustion, extreme scales (including
+  `5e-324` and `1e200`) and deterministic breakdown branches.
+- **Runnable example** (`examples/saddle_and_refinement`): LDL^T + MINRES on a
+  saddle-point system, iterative refinement on a signed-Pascal system, and
+  BiCGSTAB/GMRES/TFQMR comparison under identity/ILU(0)/ILUT.
+
+```text
+moon run examples/saddle_and_refinement
+1. Saddle-point LDL^T (new_with_amd, n=12)
+   inertia = (8, 4, 0), factor nnz = 43
+   LDLT residual = 1.2497717570920966e-13, max error = 9.094947017729282e-13
+   MINRES converged = true, iterations = 12, residual = 5.222499475337356e-16, max error = 1.2212453270876722e-15
+2. Ill-conditioned nonsymmetric signed Pascal system (n=8)
+   solve        : residual = 9.113851770140664e-17, max error = 1.7059242907180305e-10
+   solve_refined: residual = 0, max error = 0
+3. 10x10 convection-diffusion (n=100, Pe=1.5), tol=1e-10
+   identity : BiCGSTAB 28 it, GMRES 49, TFQMR 52 (conv=true, res=9.80819618622938e-11)
+   ILU(0)   : BiCGSTAB 8 it, GMRES 13, TFQMR 14 (conv=true, res=2.86356388070598e-11)
+   ILUT     : BiCGSTAB 2 it, GMRES 3, TFQMR 3 (conv=true, res=4.1788283616396384e-11)
+```
+
+### Coverage (measured with `moon test --target wasm --enable-coverage`)
+
+Every v0.4.0 new/changed module is above 90% line coverage:
+
+| File | Covered |
+|---|---|
+| `solve/lu.mbt` (including `solve_refined`) | 258/266 (97.0%) |
+| `solve/ldlt.mbt` | 175/185 (94.6%) |
+| `solve/tfqmr.mbt` | 165/179 (92.2%) |
+
+Across the 11 library packages and `integration/` support: **4,358 / 4,707**
+coverable lines (92.6%); the raw full-summary total including the executable
+example sources is 4,358 / 5,310.
 
 ## What's new in 0.3.0
 
@@ -128,7 +192,7 @@ Add the dependency to your `moon.mod`:
 
 ```
 import {
-  "lhw153766-ctrl/sparse-linalg@0.3.0",
+  "lhw153766-ctrl/sparse-linalg@0.4.0",
 }
 ```
 
@@ -142,6 +206,10 @@ import {
 ```
 
 ## Usage
+
+See [docs/api-guide.md](docs/api-guide.md) for a task-oriented selection table
+across solvers, preconditioners, eigensolvers, and reordering, with runnable
+snippets.
 
 ### Assemble from coordinates
 
@@ -197,6 +265,32 @@ println(factor.log_determinant())
 caller holding only one triangle wants and what a caller who is not sure does
 not.
 
+### Indefinite systems, iterative refinement, and TFQMR
+
+For symmetric indefinite systems such as saddle-point matrices, use
+`LdltFactor` (AMD ordering optional) and check its inertia; for nonsymmetric
+systems whose condition number limits the accuracy of a single triangular
+solve, refine with `LuFactor::solve_refined`; for general square systems,
+`tfqmr` is available alongside `bicgstab` and `gmres`:
+
+```moonbit
+let ldlt = @solve.LdltFactor::new_with_amd(saddle)
+let x_saddle = ldlt.solve(b_saddle)
+let (positive, negative, zero) = ldlt.inertia()
+let (log_abs_det, det_sign) = ldlt.log_abs_determinant()
+
+let lu = @solve.LuFactor::new_with_amd(a)
+let (x_refined, rel_res) = lu.solve_refined(a, b, max_steps=5)
+
+let opts = @solve.SolverOptions::new(1.0e-10, 1000)
+let result_tfqmr = @solve.tfqmr(
+  a,
+  b,
+  options=opts,
+  precond=@solve.Precond::for_matrix("ilu0", a),
+)
+```
+
 ### Reorder before factorising
 
 A sparse factor fills in, and how much depends on the elimination order:
@@ -232,7 +326,7 @@ let ranks = @graph.page_rank(link_matrix)
 
 ## Examples
 
-Nine runnable programs, each printing what it computed so the output can be
+Ten runnable programs, each printing what it computed so the output can be
 checked by eye:
 
 ```
@@ -245,6 +339,7 @@ moon run examples/sparse_lu
 moon run examples/spectral_partition
 moon run examples/least_squares
 moon run examples/arnoldi_and_generalized
+moon run examples/saddle_and_refinement
 ```
 
 `examples/poisson` solves the 2D Poisson equation on a 100x100 grid (9,604
@@ -339,7 +434,7 @@ moon test  --target all
 moon fmt --check
 ```
 
-364 tests, passing on `wasm`, `wasm-gc`, `js` and `native`. CI runs the same
+381 tests, passing on `wasm`, `wasm-gc`, `js`, and `native`. CI runs the same
 commands on Linux, macOS and Windows (`moon fmt --check` is advisory because
 rolling-latest upstream `moon fmt` introduces newer migration rules such as
 `Int` -> `Int32` than the pinned local toolchain).
@@ -360,7 +455,10 @@ Three kinds of test are used, and the distinction matters:
   number, so only a second implementation disagrees visibly. The two share no
   code path.
 
-`moon check --deny-warn` is clean.
+`moon check --target all --deny-warn` is clean on the pinned `0.1.20260904`
+toolchain (zero warnings, zero errors across all four targets); on rolling
+upstream toolchains, existing `derive(...)` attributes emit `deprecated_syntax`
+notices only.
 
 The published artifact was checked separately from the working tree: version
 0.1.0 was installed into a fresh project from the registry, and a test there
@@ -375,10 +473,18 @@ compensated summation and multiplication error correction. This preserves
 subnormal residuals in mixed-scale systems. A row spanning more than 970
 binary orders, or requiring an unrepresentable product correction, raises
 `UnsupportedMatrix` instead of silently losing terms. This is a floating-point
-check, not an exact certificate for arbitrary condition numbers. CG and
-BiCGSTAB can still report numerical breakdown when their recurrence inner
-products underflow or overflow. Small residuals do not guarantee small solution
-errors on ill-conditioned matrices.
+check, not an exact certificate for arbitrary condition numbers. CG,
+BiCGSTAB, and TFQMR can still report numerical breakdown when their recurrence
+inner products underflow or overflow. Small residuals do not guarantee small
+solution errors on ill-conditioned matrices; `LuFactor::solve_refined` attacks
+that case directly by accepting only strictly improving compensated residuals.
+
+`LdltFactor` requires a square symmetric matrix (symmetry is verified by
+`new_checked`), finite entries, and nonzero finite pivots; violations raise
+`SparseError` (`NotSquare`, `UnsupportedMatrix`, `SingularPivot`). `tfqmr`
+scales subnormal systems up, scales huge systems down only when no nonzero
+entry would underflow, and applies exact power-of-two RHS scaling outside the
+square-safe range.
 
 Jacobi requires finite, nonzero diagonals with representable reciprocals;
 unrepresentable reciprocals raise `UnsupportedMatrix`. ILU also rejects
@@ -440,11 +546,12 @@ The boundary is set out capability by capability in
 [COMPARISON.md](COMPARISON.md) (including the 2026-12-19 registry scan of 4,596
 unique modules). In short: this project adds column storage and the transposed
 product, sparse-sparse and sparse-dense products, scalar genericity with two
-semirings, a graph layer, AMD fill-reducing ordering, Gilbert-Peierls sparse LU,
-ILUT(p, tau), LSQR for rectangular least squares, and symmetric Lanczos
-(including shift-and-invert) eigenvalues. `moonbit-circuit-solver/src/linalg`
-still uniquely offers TFQMR, block Jacobi preconditioning, and stationary
-SOR iterations for circuit simulation.
+semirings, a graph layer, AMD fill-reducing ordering, Gilbert-Peierls sparse LU
+(with iterative refinement), sparse symmetric indefinite LDL^T with inertia,
+MINRES, LSQR, TFQMR, ILUT(p, tau), SSOR, and symmetric, generalized, and
+nonsymmetric Arnoldi eigenvalues. `moonbit-circuit-solver/src/linalg` still
+uniquely offers block Jacobi preconditioning and stationary SOR iterations for
+circuit simulation.
 
 ## License
 

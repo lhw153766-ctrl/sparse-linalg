@@ -464,3 +464,100 @@ shows every v0.2.0/v0.3.0 new file above 90%:
 - Subnormal eigenvalues are quantized to multiples of `5e-324`; the audit
   asserts sub-ulp closeness to the exact analytical root rather than relative
   percentage accuracy.
+
+## v0.4.0 (2026-12-23)
+
+Expanded `sparse-linalg` to **21,751** MoonBit lines (11,903 non-test across
+11 library packages, `integration/` support, and 10 examples; 9,848 test lines);
+**381 tests** pass on `wasm`, `wasm-gc`, `js`, and `native`.
+
+- **`solve/lu.mbt` — `LuFactor::solve_refined`**: iterative refinement using
+  the existing Gilbert-Peierls factor. Each step forms `r = b - A x` with the
+  compensated residual routine, solves `A dx = r`, and accepts `x + dx` only
+  when the true compensated relative residual strictly decreases. Attempts at
+  least one step whenever `max_steps > 0` (even if the initial residual is
+  already below `tol`) and stops after an accepted update reaching `tol` or when
+  an update fails to improve. On the 8x8 signed-Pascal system it reduces the
+  solution error from `1.71e-10` to `0` with residual `0`.
+- **`solve/ldlt.mbt` — `LdltFactor`**: sparse symmetric indefinite LDL^T with
+  dynamic diagonal pivoting on top of optional AMD ordering (`new`,
+  `new_checked` symmetry validation, `new_with_amd`). Provides `solve`,
+  `solve_multi`, `nnz`, Sylvester `inertia() -> (pos, neg, zero)`, `n`, and
+  `log_abs_determinant() -> (log|det|, sign)`. Reads the upper triangle (with
+  lower-triangle fallback for half-stored input) and rejects non-square,
+  non-finite, or singular/zero-pivot matrices. On the 12x12 saddle-point
+  example: inertia `(8, 4, 0)`, factor `nnz = 43`, residual `1.25e-13`, max
+  solution error `9.09e-13`.
+- **`solve/tfqmr.mbt` — `tfqmr`**: transpose-free quasi-minimal residual
+  (Freund 1993 / Saad Algorithm 7.8), supporting every `Precond` variant,
+  warm starts, extreme-scale normalization, and convergence verification with
+  the compensated true relative residual. On the 10x10 convection-diffusion
+  example (`n = 100`, `Pe = 1.5`, `tol = 1e-10`): identity BiCGSTAB 28 / GMRES
+  49 / TFQMR 52 iterations; ILU(0) 8 / 13 / 14; ILUT 2 / 3 / 3.
+- **`examples/saddle_and_refinement`**: tenth runnable example demonstrating
+  LDL^T + inertia + MINRES, iterative refinement on the signed-Pascal system,
+  and BiCGSTAB/GMRES/TFQMR under identity/ILU(0)/ILUT.
+- **`solve/tfqmr.mbt` error-helper refactor**: the repeated raises inside
+  `tfqmr` were consolidated into a private `tfqmr_fail(message)` helper; all
+  diagnostic strings and behavior are unchanged.
+
+### Real bugs caught during v0.4.0 verification
+
+1. **`solve_refined` skipped refinement when the residual was already below
+   `tol`.** The first version returned immediately when
+   `relative_residual(a, self.solve(b), b) <= tol`. On the signed-Pascal
+   system the initial residual is `9.1e-17` (far below the default `1e-14`),
+   yet the solution error was `1.71e-10` because the system is severely
+   ill-conditioned and the back-substitution error is not visible in `r`.
+   *Caught by:* running `examples/saddle_and_refinement`. *Fix:* only
+   short-circuit when `best_res == 0.0`; otherwise always attempt at least one
+   refinement step (when `max_steps > 0`) and stop early only after an accepted
+   update reaches `tol` or an update fails to strictly improve the compensated
+   residual. The example now reaches `max error = 0`, `residual = 0`.
+2. **`tfqmr` under/overflowed the recurrence for extreme-magnitude
+   right-hand sides.** With tiny/subnormal or very large `b` (e.g. `5e-324` or
+   `b` scaled near `1e200`) the BiCG-style inner products `rho = r^T r_tilde`
+   underflowed to zero or overflowed even when the matrix itself was moderate,
+   producing a spurious breakdown or a non-finite recurrence coefficient.
+   *Fix:* when `max|b|` has binary exponent `< -200` or `> 200`, solve the
+   exactly power-of-two scaled system `b * 2^{-eb}` (scaling any initial guess
+   the same way) via `@math.scalbn`, rescale the solution by `2^{eb}`, and
+   verify finiteness and the true compensated relative residual before
+   reporting convergence. Combined with the existing system-magnitude
+   up/down-scaling and guarded refusal to scale down when a nonzero entry would
+   underflow, the round-8 extreme-scale tests now return correct finite
+   solutions or a clean `SparseError`.
+
+### Adversarial audit round 8 (2026-12-23)
+
+Added `audit/round8_v04_test.mbt` (4 tests) covering the v0.4.0 surface:
+
+- `solve_refined`: `0x0` systems, invalid `max_steps`/`tol`, dimension
+  mismatches, NaN inputs, overflowing candidate updates, non-improving updates
+  rejected in favor of the best iterate, and improvement on an ill-conditioned
+  Pascal system.
+- `LdltFactor`: `0x0` and `1x1`, half-stored input, symmetry checks,
+  zero-pivot/singular matrices, non-square/non-finite/oversized dimensions,
+  `1e-250`/`1e250` scaling, multiplier/Schur overflow, `solve` input and
+  overflow validation, `solve_multi`, `inertia`, and
+  `log_abs_determinant`.
+- `tfqmr`: dimension/option/initial-guess validation, `0x0` and zero-RHS
+  systems, all six `Precond` variants, budget exhaustion, zero matrix,
+  `5e-324`, `1e200` diagonal, tiny RHS, and 13 deterministic
+  extreme-scale/breakdown inputs (found by a temporary fuzz probe that was
+  removed) all returning either a finite solution or a clear `SparseError`.
+
+No silent wrong-answer bug remained after the two fixes above; the audit
+uncovered only defensive branches, which were exercised to improve coverage.
+
+Coverage after `moon test --target wasm --enable-coverage`:
+
+| File | Covered |
+|---|---|
+| `solve/lu.mbt` (including `solve_refined`) | 258/266 (97.0%) |
+| `solve/ldlt.mbt` | 175/185 (94.6%) |
+| `solve/tfqmr.mbt` | 165/179 (92.2%) |
+
+The 11 library packages plus `integration/` support total **4,358 / 4,707**
+coverable lines (92.6%); the raw full-summary total including the executable
+example sources is 4,358 / 5,310.
