@@ -33,6 +33,7 @@ pub fn Ic0Precond::new(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   if !(shift >= 0.0) || !is_finite_val(shift) {
     raise @err.SparseError::DimensionMismatch(
       "Ic0Precond::new: shift must be non-negative and finite, got " +
@@ -382,7 +383,11 @@ pub fn IlutPrecond::new(
           "IlutPrecond::new: non-finite multiplier at row " + i.to_string(),
         )
       }
-      if Double::abs(lik) < tau {
+      // Drop threshold is relative to the unnormalized row scale (`wk` has
+      // the same units as `tau = drop_tol * ||row_i||`); comparing the
+      // dimensionless multiplier `lik` to `tau` breaks scale invariance on
+      // large-magnitude matrices.
+      if Double::abs(wk) < tau {
         w[k] = 0.0
         continue
       }
@@ -405,7 +410,11 @@ pub fn IlutPrecond::new(
       }
     }
     // Select kept entries for L row i.
-    let l_keep = select_kept_cols(l_cand, w, tau, fill)
+    // L multipliers have already been filtered above against the row-scaled
+    // threshold while still in unnormalized units; w[c] now stores the
+    // dimensionless multiplier, so do not re-apply `tau` (which carries the
+    // matrix magnitude) here.
+    let l_keep = select_kept_cols(l_cand, w, 0.0, fill)
     for c in l_keep {
       l_col_idx.push(c)
       l_vals.push(w[c])

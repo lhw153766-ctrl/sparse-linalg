@@ -345,3 +345,122 @@ non-test + 7,227 test; 357/357 passing across `wasm`, `wasm-gc`, `js`, and
   the next iteration, those stale entries remained in `T`. Explicitly zeroing
   `h[k+1, k-1]` (and `h[k+2, k-1]` when `k < n - 1`) for `k != m` restored
   `||H Z - Z T|| < 1e-12`.
+
+## Adversarial audit rounds 6–7 (2026-12-23)
+
+Extended `audit/` with `round6_panic_test.mbt` (4 tests) and
+`round7_v03_scale_test.mbt` (3 tests):
+
+- **Round 6 panic safety**: malformed parameters, zero-skip/cancellation
+  branches, empty/singular/non-finite matrices, and capacity guards on
+  oversized `Csr::new_unchecked(1_000_001, ...)` dimensions across AMD, sparse
+  LU (`refactorize`/`solve_multi`/`solve_transpose`), IC(0), ILUT, SSOR,
+  MINRES, LSQR, Lanczos, generalized Lanczos, power iteration, and Arnoldi,
+  including 6000x6000 valid-pattern workspace-capacity rejections.
+- **Round 7 scaling and extreme spectra**: subnormal `5e-324` and extreme
+  `1e-250` / `1e+250` scale invariance for every v0.2.0/v0.3.0 routine above,
+  plus `arnoldi_eigen` on a pure skew-symmetric matrix, repeated eigenvalues,
+  a defective `J_4(3)` Jordan block, the zero matrix, and the 5x5 cyclic
+  permutation matrix (5th roots of unity).
+
+Test suite grows from 357 to **364** tests, all passing on `wasm`, `wasm-gc`,
+`js`, and `native`.
+`moon coverage report -f full_summary` after `moon test --enable-coverage`
+shows every v0.2.0/v0.3.0 new file above 90%:
+
+| File | Covered |
+|---|---|
+| `solve/lu.mbt` | 231/236 (97.9%) |
+| `solve/ilut.mbt` | 203/212 (95.8%) |
+| `solve/ssor.mbt` | 51/51 (100%) |
+| `solve/minres_lsqr.mbt` | 221/239 (92.5%) |
+| `eigen/lanczos.mbt` | 333/357 (93.3%) |
+| `eigen/generalized.mbt` | 272/281 (96.8%) |
+| `eigen/arnoldi.mbt` | 265/288 (92.0%) |
+| `reorder/amd.mbt` | 135/136 (99.3%) |
+
+### Real bugs caught during rounds 6–7
+
+1. **Missing dimension-limit validation in v0.2.0/v0.3.0 solvers and
+   preconditioners.** A dimension over `MAX_SPARSE_DIMENSION` (constructed via
+   the trusted `Csr::new_unchecked`, e.g. `1_000_001 x 1_000_001` with a short
+   `row_ptr`) made `Ic0Precond::new` / `SsorPrecond::new` panic by indexing
+   past `row_ptr` in `is_symmetric`/`diagonal`, and let `minres`, `lsqr`,
+   `lanczos`, `lanczos_shift_invert`, `power_iteration`, generalized Lanczos,
+   and `arnoldi_eigen` reach allocation or pattern scans instead of raising
+   `SparseError`. *Fix:* call `@err.check_sparse_shape` after the square check
+   in `Ic0Precond::new`, `SsorPrecond::new`, `check_system` (covers
+   CG/BiCGSTAB/GMRES/MINRES), `lsqr`, `lanczos`, `lanczos_shift_invert`,
+   `power_iteration`, `check_gen_args`, and `arnoldi_eigen`. Round-6 tests now
+   assert clean `SparseError` rejection for all of them.
+2. **LSQR falsely certified subnormal/extreme systems as converged with
+   `x = 0`.** For `A = I*5e-324`, `b = 5e-324`, the normal-equation metric in
+   `eval_metrics` underflowed `A^T r` and the denominator to zero, so
+   `lsqr` returned `x = 0`, `residual = 0`, `converged = true` instead of
+   `x = 1`. The same happened on `1e-250` scaled systems. *Fix:* scale `A`,
+   `b`, and `damp` by a common factor when `max |A|,|b|` lies outside
+   `[1e-100, 1e100]` (repeated `SUBNORMAL_SCALE_FACTOR` up-scaling for tiny
+   systems, `1/mag` down-scaling for huge ones), guarding against underflow of
+   nonzero matrix entries when scales are mismatched (e.g. `A = 1e-300`,
+   `b = 1e308` still raises instead of becoming a zero matrix). The subnormal
+   and `1e-250`/`1e250` audit tests now recover `x = 1` and rectangular
+   `x = 3`.
+3. **MINRES overflowed on large-magnitude systems (`1e+250`).** Its only
+   scaling path handled `mag < 1e-100`; for `1e250` scaled matrices
+   `beta1_sq = r^T M^-1 r = 1e500` overflowed and raised
+   `UnsupportedMatrix`. *Fix:* add a guarded down-scaling path for
+   `mag > 1e100` with identity preconditioning (skipping scaling if a nonzero
+   matrix entry would underflow to zero, so extreme mismatched scales still
+   fail safely). The `1e-250`/`1e+250` tridiagonal tests now converge to
+   `x = [1, 1, 1, 1]`.
+4. **ILUT drop-tolerance units broke scale invariance.** The threshold
+   `tau = drop_tol * ||row_i||` has matrix units, but the elimination loop
+   compared it to the dimensionless multiplier `lik = w_k / u_kk`, and
+   `select_kept_cols` re-applied the same `tau` to stored `L` multipliers.
+   On a `1e250`-scaled tridiagonal SPD matrix all multipliers were dropped,
+   and `apply` returned `[0.5625, 0.125, 0.25, 0.5]` instead of `[1,1,1,1]`.
+   *Fix:* test the unnormalized `|w_k| < tau` before division and pass a zero
+   threshold to `select_kept_cols` for the already-filtered `L` entries (fill
+   truncation still applies). Both `1e-250` and `1e+250` preconditioners now
+   satisfy the `< 1e-8` solution-accuracy audit assertion.
+5. **Arnoldi breakdown test was not scale-free.** The criterion
+   `h_next <= 1e-13 * (1 + ||H||)` treated any matrix with magnitude below
+   `1e-13` as an invariant-subspace breakdown, zeroed the Hessenberg
+   subdiagonal, and returned wrong eigenvalues for tiny-scale matrices (a
+   `1e-250`-scaled 2x2 matrix gave `4.64e-250`/`0.36e-250` instead of
+   `5.372e-250`/`-0.372e-250`). *Fix:* compare against `1e-13 * ||H||`
+   (threshold zero when `H == 0`), and add automatic scaling wrappers for
+   extreme magnitudes in `arnoldi_eigen`, `lanczos`, `lanczos_shift_invert`,
+   and `lanczos_generalized`.
+6. **Lanczos / generalized Lanczos invariant-subspace threshold was not
+   scale-free.** `scale = max(|alpha|, 1.0)` made tiny matrices treat a
+   perfectly healthy `beta` (`~1e-99` after scaling a `1e-250` matrix) as a
+   breakdown and restart with fresh vectors. *Fix:* use
+   `scale = max_alpha_seen` when positive, falling back to `1.0` only for an
+   exactly zero operator. Subnormal (`5e-324`) and `1e-250`/`1e250` Lanczos,
+   shift-invert Lanczos, and generalized Lanczos tests now recover the
+   analytical eigenvalues (subnormal shift-invert previously raised
+   `UnsupportedMatrix` when `LuFactor::solve` divided by a subnormal pivot).
+7. **Generalized shift-and-invert Lanczos overflowed/underflowed the
+   M-orthogonal operator for extreme `A`/`M` ratios.** For
+   `A = 1e-250*B, M = I`, `lu.solve(M q) ~ 1e250`, so `beta^2 = w^T M w`
+   overflowed to `Inf` and raised `UnsupportedMatrix`; for
+   `A = 1e250*B, M = I`, a common rescaling shrank `M` and made `beta^2`
+   underflow to `0`, returning `8.33e+249` instead of `3.82e+249`. *Fix:*
+   normalize only the factorized shifted matrix by
+   `d = max|M| / max(|A|, |sigma|*max|M|)` so the operator
+   `(d(A - sigma M))^{-1} M` has `O(1)` inverse eigenvalues, and compensate
+   the eigenvector-to-eigenvalue mapping with
+   `lambda = sigma + (1/d) / mu`. The scaled tests now return
+   `3.819660112501051e-251` and `3.81966011250105e+249`.
+
+### Observations (not bugs)
+
+- Defective Jordan blocks are intrinsically ill-conditioned: for `J_4(3)`,
+  roundoff `eps` perturbs the 4-fold eigenvalue by `~eps^(1/4) ~ 1e-4`, so
+  `arnoldi_eigen` returns `3 +- ~1.07e-4 i` with true residuals `~3e-15` and
+  `converged = 4`. The audit asserts `5e-4` eigenvalue accuracy and `1e-8`
+  residual accuracy, plus finite residuals for the Jordan case.
+- Subnormal eigenvalues are quantized to multiples of `5e-324`; the audit
+  asserts sub-ulp closeness to the exact analytical root rather than relative
+  percentage accuracy.

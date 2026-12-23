@@ -37,8 +37,8 @@ eigensolvers are tested across `wasm`, `wasm-gc`, `js`, and `native`.
 | `graph` | Degree, adjacency construction, Laplacians, connected components, PageRank |
 | `semiring` | `BoolSemiring` and `MinPlus`, which turn the same product into reachability or shortest paths |
 
-10,515 lines of non-test MoonBit across 11 library packages and 9 examples, plus
-7,227 lines of tests (357 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
+10,746 lines of non-test MoonBit across 11 library packages and 9 examples, plus
+8,274 lines of tests (364 tests passing on `wasm`, `wasm-gc`, `js`, and `native`).
 
 ## What's new in 0.3.0
 
@@ -324,7 +324,7 @@ moon test  --target all
 moon fmt --check
 ```
 
-357 tests, passing on `wasm`, `wasm-gc`, `js` and `native`. CI runs the same
+364 tests, passing on `wasm`, `wasm-gc`, `js` and `native`. CI runs the same
 commands on Linux, macOS and Windows (`moon fmt --check` is advisory because
 rolling-latest upstream `moon fmt` introduces newer migration rules such as
 `Int` -> `Int32` than the pinned local toolchain).

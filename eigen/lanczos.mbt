@@ -328,7 +328,7 @@ fn lanczos_core(
       }
     }
     if m < m_cap {
-      let scale = if max_alpha_seen > 1.0 { max_alpha_seen } else { 1.0 }
+      let scale = if max_alpha_seen > 0.0 { max_alpha_seen } else { 1.0 }
       if beta <= 1.0e-13 * scale {
         // Invariant subspace reached: restart with a fresh orthogonal vector.
         betas.push(0.0)
@@ -362,6 +362,7 @@ pub fn lanczos(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   let n = a.nrows()
   if k <= 0 || k > n {
     raise @err.SparseError::DimensionMismatch(
@@ -390,6 +391,25 @@ pub fn lanczos(
     raise @err.SparseError::UnsupportedMatrix(
       "lanczos: matrix must be symmetric",
     )
+  }
+  let sf = eigen_auto_scale(eigen_max_abs_vals(a.vals()))
+  if sf != 1.0 {
+    let r = lanczos(a.scale(sf), k, which~, max_iter~, tol~, seed~)
+    let vs : Array[Double] = Array::make(r.values.length(), 0.0)
+    for i = 0; i < r.values.length(); i = i + 1 {
+      vs[i] = r.values[i] / sf
+    }
+    let rs : Array[Double] = Array::make(r.residuals.length(), 0.0)
+    for i = 0; i < r.residuals.length(); i = i + 1 {
+      rs[i] = r.residuals[i] / sf
+    }
+    return {
+      values: vs,
+      vectors: r.vectors,
+      residuals: rs,
+      converged: r.converged,
+      iterations: r.iterations,
+    }
   }
   let (vals, vecs, iters) = lanczos_core(
     n,
@@ -470,6 +490,7 @@ pub fn lanczos_shift_invert(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   let n = a.nrows()
   if k <= 0 || k > n {
     raise @err.SparseError::DimensionMismatch(
@@ -503,6 +524,35 @@ pub fn lanczos_shift_invert(
     raise @err.SparseError::UnsupportedMatrix(
       "lanczos_shift_invert: matrix must be symmetric",
     )
+  }
+  let sf = eigen_auto_scale(eigen_max_abs_vals(a.vals()))
+  if sf != 1.0 {
+    let scaled_sigma = sigma * sf
+    if @solve.is_finite_val(scaled_sigma) {
+      let r = lanczos_shift_invert(
+        a.scale(sf),
+        scaled_sigma,
+        k,
+        max_iter~,
+        tol~,
+        seed~,
+      )
+      let vs : Array[Double] = Array::make(r.values.length(), 0.0)
+      for i = 0; i < r.values.length(); i = i + 1 {
+        vs[i] = r.values[i] / sf
+      }
+      let rs : Array[Double] = Array::make(r.residuals.length(), 0.0)
+      for i = 0; i < r.residuals.length(); i = i + 1 {
+        rs[i] = r.residuals[i] / sf
+      }
+      return {
+        values: vs,
+        vectors: r.vectors,
+        residuals: rs,
+        converged: r.converged,
+        iterations: r.iterations,
+      }
+    }
   }
   let shifted = shift_matrix(a, sigma)
   let lu = @solve.LuFactor::new_with_amd(shifted)
@@ -555,6 +605,7 @@ pub fn power_iteration(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   let n = a.nrows()
   if n == 0 {
     raise @err.SparseError::DimensionMismatch(
@@ -613,4 +664,38 @@ pub fn power_iteration(
   }
   let scale = if Double::abs(lambda) > 1.0 { Double::abs(lambda) } else { 1.0 }
   (lambda, v, res, res <= tol * scale)
+}
+
+///|
+/// Largest absolute stored value of a coefficient array.
+fn eigen_max_abs_vals(vals : Array[Double]) -> Double {
+  let mut m = 0.0
+  for v in vals {
+    let a = Double::abs(v)
+    if a > m {
+      m = a
+    }
+  }
+  m
+}
+
+///|
+/// Scale factor bringing extreme-magnitude matrices into a safe range.
+/// Returns 1.0 when no scaling is needed.
+fn eigen_auto_scale(mag : Double) -> Double {
+  if mag == 0.0 || (mag >= 1.0e-100 && mag <= 1.0e100) {
+    return 1.0
+  }
+  if mag < 1.0e-100 {
+    let mut s = 1.0
+    let mut cur = mag
+    while cur < 1.0e-100 && cur > 0.0 {
+      let f = @solve.SUBNORMAL_SCALE_FACTOR
+      s = s * f
+      cur = cur * f
+    }
+    s
+  } else {
+    1.0 / mag
+  }
 }

@@ -504,6 +504,7 @@ pub fn arnoldi_eigen(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   let n = a.nrows()
   if k <= 0 || k > n {
     raise @err.SparseError::DimensionMismatch(
@@ -522,6 +523,33 @@ pub fn arnoldi_eigen(
     raise @err.SparseError::UnsupportedMatrix(
       "arnoldi_eigen: matrix contains non-finite value",
     )
+  }
+  let sf = eigen_auto_scale(eigen_max_abs_vals(a.vals()))
+  if sf != 1.0 {
+    let r = arnoldi_eigen(
+      a.scale(sf),
+      k,
+      which~,
+      krylov_dim~,
+      max_restarts~,
+      tol~,
+      seed~,
+    )
+    let values : Array[ComplexEigen] = Array::makei(r.values.length(), i => {
+      re: r.values[i].re / sf,
+      im: r.values[i].im / sf,
+    })
+    let res : Array[Double] = Array::makei(r.residuals.length(), i => {
+      r.residuals[i] / sf
+    })
+    return {
+      values,
+      vectors_re: r.vectors_re,
+      vectors_im: r.vectors_im,
+      residuals: res,
+      converged: r.converged,
+      iterations: r.iterations,
+    }
   }
   let default_m = if 2 * k + 16 > 30 { 2 * k + 16 } else { 30 }
   let requested_m = if krylov_dim > 0 { krylov_dim } else { default_m }
@@ -576,7 +604,12 @@ pub fn arnoldi_eigen(
       }
       m = j + 1
       if m < m_cap {
-        if h_next <= 1.0e-13 * (1.0 + @solve.norm2(h_full)) {
+        // Breakdown test must be relative to the current Hessenberg norm (no
+        // +1.0 floor), otherwise tiny-scale matrices are misclassified as an
+        // invariant subspace and their subdiagonal is zeroed.
+        let h_norm = @solve.norm2(h_full)
+        let h_tol = if h_norm > 0.0 { 1.0e-13 * h_norm } else { 0.0 }
+        if h_next <= h_tol {
           basis.push(fresh_orthogonal_vector(rng, n, basis, m))
           h_full[m * m_cap + j] = 0.0
         } else {

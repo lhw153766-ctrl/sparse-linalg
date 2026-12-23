@@ -441,6 +441,7 @@ fn check_system(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   if b.length() != a.nrows() {
     raise @err.SparseError::DimensionMismatch(
       "right-hand side has length " +

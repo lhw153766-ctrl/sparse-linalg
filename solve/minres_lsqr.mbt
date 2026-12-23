@@ -51,6 +51,29 @@ pub fn minres(
     }
     return minres(scaled_a, scaled_b, options~, precond~, initial~)
   }
+  // Large-magnitude systems overflow in beta/dot products; normalize down.
+  // Only identity preconditioning is scale-free without rebuilding the
+  // preconditioner for the scaled matrix.
+  if mag > 1.0e100 && precond is Precond::Identity {
+    let s = 1.0 / mag
+    let mut min_nz = 0.0
+    for v in a.vals() {
+      let av = Double::abs(v)
+      if av > 0.0 && (min_nz == 0.0 || av < min_nz) {
+        min_nz = av
+      }
+    }
+    // Do not scale down when a nonzero matrix entry would underflow; that
+    // would silently turn a singular/overflowing system into a trivial one.
+    if min_nz == 0.0 || min_nz * s >= 1.0e-300 {
+      let scaled_a = a.scale(s)
+      let scaled_b : Array[Double] = Array::make(b.length(), 0.0)
+      for i = 0; i < b.length(); i = i + 1 {
+        scaled_b[i] = b[i] * s
+      }
+      return minres(scaled_a, scaled_b, options~, precond~, initial~)
+    }
+  }
   let n = a.nrows()
   let x = match initial {
     None => Array::make(n, 0.0)
@@ -250,6 +273,7 @@ pub fn lsqr(
 ) -> SolveResult raise @err.SparseError {
   let m = a.nrows()
   let n = a.ncols()
+  @err.check_sparse_shape(m, n)
   if b.length() != m {
     raise @err.SparseError::DimensionMismatch(
       "lsqr: b has length " +
@@ -294,6 +318,42 @@ pub fn lsqr(
   }
   if m == 0 {
     return { x, iterations: 0, residual: 0.0, converged: true, }
+  }
+  // Scale-invariant normalization for subnormal / extreme-magnitude systems.
+  // Multiplying A, b (and damp) by a scalar does not change the minimizer or
+  // any relative residual metric, but keeps all products in range.
+  let mag0 = system_magnitude(a, b)
+  let mag = if damp > mag0 { damp } else { mag0 }
+  if mag > 0.0 && (mag < 1.0e-100 || mag > 1.0e100) {
+    let mut s = 1.0
+    if mag < 1.0e-100 {
+      let mut cur = mag
+      while cur < 1.0e-100 && cur > 0.0 {
+        let f = SUBNORMAL_SCALE_FACTOR
+        s = s * f
+        cur = cur * f
+      }
+    } else {
+      s = 1.0 / mag
+      let mut min_nz = 0.0
+      for v in a.vals() {
+        let av = Double::abs(v)
+        if av > 0.0 && (min_nz == 0.0 || av < min_nz) {
+          min_nz = av
+        }
+      }
+      if min_nz != 0.0 && min_nz * s < 1.0e-300 {
+        s = 1.0
+      }
+    }
+    if is_finite_val(s) && s != 1.0 {
+      let scaled_a = a.scale(s)
+      let scaled_b : Array[Double] = Array::make(b.length(), 0.0)
+      for i = 0; i < b.length(); i = i + 1 {
+        scaled_b[i] = b[i] * s
+      }
+      return lsqr(scaled_a, scaled_b, options~, damp=damp * s, initial~)
+    }
   }
   let nb = norm2(b)
   let anorm = frobenius_norm(a)

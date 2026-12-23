@@ -30,6 +30,7 @@ pub fn SsorPrecond::new(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   if !(omega > 0.0 && omega < 2.0) || !is_finite_val(omega) {
     raise @err.SparseError::DimensionMismatch(
       "SsorPrecond::new: omega must be finite and strictly in (0, 2), got " +

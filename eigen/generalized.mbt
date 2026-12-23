@@ -101,9 +101,11 @@ fn check_gen_args(
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
+  @err.check_sparse_shape(a.nrows(), a.ncols())
   if m.nrows() != m.ncols() {
     raise @err.SparseError::NotSquare(m.nrows(), m.ncols())
   }
+  @err.check_sparse_shape(m.nrows(), m.ncols())
   if a.nrows() != m.nrows() {
     raise @err.SparseError::DimensionMismatch(
       ctx + ": A and M dimensions do not match",
@@ -152,6 +154,34 @@ pub fn lanczos_generalized(
   seed? : Int = 42,
 ) -> EigenResult raise @err.SparseError {
   check_gen_args(a, m, k, max_iter, tol, "lanczos_generalized")
+  let ma = eigen_max_abs_vals(a.vals())
+  let mm = eigen_max_abs_vals(m.vals())
+  let sf = eigen_auto_scale(if ma > mm { ma } else { mm })
+  if sf != 1.0 {
+    let r = lanczos_generalized(
+      a.scale(sf),
+      m.scale(sf),
+      k,
+      which~,
+      max_iter~,
+      tol~,
+      seed~,
+    )
+    let sq = Double::sqrt(sf)
+    let vecs : Array[Array[Double]] = Array::makei(r.vectors.length(), i => {
+      r.vectors[i].map(x => x * sq)
+    })
+    let res : Array[Double] = Array::makei(r.residuals.length(), i => {
+      r.residuals[i] / sq
+    })
+    return {
+      values: r.values,
+      vectors: vecs,
+      residuals: res,
+      converged: r.converged,
+      iterations: r.iterations,
+    }
+  }
   let n = a.nrows()
   let chol = @solve.CholeskyFactor::new(m)
   let (vals, y_vecs, iters) = lanczos_core(
@@ -233,7 +263,19 @@ pub fn lanczos_generalized_shift_invert(
     )
   }
   let n = a.nrows()
-  let shifted = linear_comb_csr(a, m, sigma)
+  // Normalize the operator (A - sigma M)^{-1} M by scaling the factorized
+  // shifted matrix so its inverse eigenvalues stay O(1). Scaling only the
+  // shifted matrix changes mu -> mu / d; the mapping lambda = sigma + 1/mu
+  // is compensated with lambda_scale = 1/d.
+  let ma = eigen_max_abs_vals(a.vals())
+  let mm = eigen_max_abs_vals(m.vals())
+  let sig_scale = Double::abs(sigma) * mm
+  let shift_mag = if ma > sig_scale { ma } else { sig_scale }
+  let d = if shift_mag > 0.0 && mm > 0.0 { mm / shift_mag } else { 1.0 }
+  let use_scale = d > 0.0 && @solve.is_finite_val(d) && d != 1.0
+  let lambda_scale = if use_scale { 1.0 / d } else { 1.0 }
+  let shifted_raw = linear_comb_csr(a, m, sigma)
+  let shifted = if use_scale { shifted_raw.scale(d) } else { shifted_raw }
   let lu = @solve.LuFactor::new_with_amd(shifted)
   let rng = SeedRng::new(seed)
   let m_cap = if max_iter < n { max_iter } else { n }
@@ -381,7 +423,7 @@ pub fn lanczos_generalized_shift_invert(
       }
     }
     if steps < m_cap {
-      let scale = if max_alpha_seen > 1.0 { max_alpha_seen } else { 1.0 }
+      let scale = if max_alpha_seen > 0.0 { max_alpha_seen } else { 1.0 }
       if beta <= 1.0e-13 * scale {
         betas.push(0.0)
         beta_prev = 0.0
@@ -404,7 +446,7 @@ pub fn lanczos_generalized_shift_invert(
     if mu == 0.0 || !@solve.is_finite_val(mu) {
       raise @err.SparseError::SingularPivot(i, mu)
     }
-    let lambda = sigma + 1.0 / mu
+    let lambda = sigma + lambda_scale / mu
     let res = gen_eigenpair_residual(a, m, lambda, vecs[i])
     pairs.push((lambda, vecs[i], res))
   }
