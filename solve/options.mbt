@@ -470,3 +470,113 @@ fn check_system(
     }
   }
 }
+
+///|
+/// Compute the residual vector `r = b - A x` with the same per-row
+/// power-of-two scaling, Dekker product splitting, and Neumaier compensated
+/// accumulation used by `relative_residual`.
+///
+/// Each row is accumulated in a scaled coordinate system and scaled back to
+/// the original units, so iterative refinement receives a residual whose
+/// rounding error is far below one ordinary SpMV residual. Raises
+/// `DimensionMismatch` on incompatible lengths and `UnsupportedMatrix` for
+/// non-finite input, excessive row dynamic range, or overflow while scaling
+/// back.
+fn compensated_residual_vector(
+  a : @csr.Csr[Double],
+  x : Array[Double],
+  b : Array[Double],
+) -> Array[Double] raise @err.SparseError {
+  if b.length() != a.nrows() {
+    raise @err.SparseError::DimensionMismatch(
+      "compensated_residual_vector: b has length " +
+      b.length().to_string() +
+      " but the matrix has " +
+      a.nrows().to_string() +
+      " rows",
+    )
+  }
+  if x.length() != a.ncols() {
+    raise @err.SparseError::DimensionMismatch(
+      "compensated_residual_vector: x length does not match column count",
+    )
+  }
+  let va = a.vals()
+  if !is_finite_vector(x) || !is_finite_vector(b) || !is_finite_vector(va) {
+    raise @err.SparseError::UnsupportedMatrix(
+      "compensated_residual_vector: input contains non-finite value",
+    )
+  }
+  let rp = a.row_ptr()
+  let ci = a.col_idx()
+  let n = a.nrows()
+  let out : Array[Double] = Array::make(n, 0.0)
+  for i = 0; i < n; i = i + 1 {
+    let mut row_exp = -10000
+    if b[i] != 0.0 {
+      row_exp = binary_exponent(b[i])
+    }
+    for k = rp[i]; k < rp[i + 1]; k = k + 1 {
+      let v = va[k]
+      let xj = x[ci[k]]
+      if v != 0.0 && xj != 0.0 {
+        let e = binary_exponent(v) + binary_exponent(xj) + 1
+        if e > row_exp {
+          row_exp = e
+        }
+      }
+    }
+    if row_exp == -10000 {
+      continue
+    }
+    let mut sum = 0.0
+    let mut correction = 0.0
+    if b[i] != 0.0 {
+      check_residual_scale(binary_exponent(b[i]) - row_exp)
+      sum = @math.scalbn(b[i], -row_exp)
+    }
+    for k = rp[i]; k < rp[i + 1]; k = k + 1 {
+      let v = va[k]
+      let xj = x[ci[k]]
+      if v == 0.0 || xj == 0.0 {
+        continue
+      }
+      let ev = binary_exponent(v)
+      let ex = binary_exponent(xj)
+      check_residual_scale(ev + ex - row_exp)
+      let mv = @math.scalbn(v, -ev)
+      let mx = @math.scalbn(xj, -ex)
+      let product = mv * mx
+      let sv = 134217729.0 * mv
+      let sx = 134217729.0 * mx
+      let hv = sv - (sv - mv)
+      let hx = sx - (sx - mx)
+      let lv = mv - hv
+      let lx = mx - hx
+      let product_error = hv * hx - product + hv * lx + lv * hx + lv * lx
+      let shift = ev + ex - row_exp
+      let term = -@math.scalbn(product, shift)
+      let low = -@math.scalbn(product_error, shift)
+      if product_error != 0.0 &&
+        (low == 0.0 || Double::abs(low) < 2.2250738585072014e-308) {
+        raise @err.SparseError::UnsupportedMatrix(
+          "compensated_residual_vector: product correction exceeds supported precision",
+        )
+      }
+      let (next, error) = compensated_add(sum, term)
+      correction = correction + error
+      let (next2, error2) = compensated_add(next, low)
+      correction = correction + error2
+      sum = next2
+    }
+    let scaled = sum + correction
+    let ri = @math.scalbn(scaled, row_exp)
+    if !is_finite_val(ri) {
+      raise @err.SparseError::UnsupportedMatrix(
+        "compensated_residual_vector: residual overflowed floating-point range",
+      )
+    }
+    out[i] = ri
+  }
+  out
+}

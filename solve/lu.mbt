@@ -589,3 +589,89 @@ pub fn solve_lu(
 ) -> Array[Double] raise @err.SparseError {
   LuFactor::new_with_amd(a).solve(b)
 }
+
+///|
+/// Iteratively refine a solution of `A x = b` using the existing
+/// `LuFactor` factorization.
+///
+/// Starting from `x = self.solve(b)`, each step forms the residual
+/// `r = b - A x` with the compensated residual routine (per-row power-of-two
+/// scaling, Dekker product splitting, and Neumaier accumulation), solves
+/// `A dx = r` with the same factor, and forms `x_candidate = x + dx`. The
+/// update is accepted only when the true compensated relative residual
+/// `relative_residual(a, x_candidate, b)` is strictly smaller than the best
+/// residual seen so far. At least one step is attempted whenever
+/// `max_steps > 0` (even if the initial residual is already below `tol`),
+/// so ill-conditioned systems can still gain accuracy; after an accepted
+/// update, iteration stops early when the best relative residual reaches
+/// `tol`, and it also stops when an update would not strictly improve the
+/// residual.
+///
+/// Returns `(best_x, best_relative_residual)`. Raises
+/// `DimensionMismatch` if `a` or `b` are incompatible with the factor,
+/// `max_steps` is negative, or `tol` is not positive and finite, and
+/// propagates errors from solving or residual evaluation.
+pub fn LuFactor::solve_refined(
+  self : LuFactor,
+  a : @csr.Csr[Double],
+  b : Array[Double],
+  max_steps? : Int = 3,
+  tol? : Double = 1.0e-14,
+) -> (Array[Double], Double) raise @err.SparseError {
+  check_system(a, b)
+  if a.nrows() != self.n {
+    raise @err.SparseError::DimensionMismatch(
+      "LuFactor::solve_refined: matrix dimension " +
+      a.nrows().to_string() +
+      " does not match factor dimension " +
+      self.n.to_string(),
+    )
+  }
+  if max_steps < 0 {
+    raise @err.SparseError::DimensionMismatch(
+      "LuFactor::solve_refined: max_steps must be non-negative, got " +
+      max_steps.to_string(),
+    )
+  }
+  if !(tol > 0.0) || !is_finite_val(tol) {
+    raise @err.SparseError::DimensionMismatch(
+      "LuFactor::solve_refined: tol must be positive and finite, got " +
+      tol.to_string(),
+    )
+  }
+  if self.n == 0 {
+    return ([], 0.0)
+  }
+  let mut x = self.solve(b)
+  let mut best_res = relative_residual(a, x, b)
+  if !is_finite_val(best_res) {
+    raise @err.SparseError::UnsupportedMatrix(
+      "LuFactor::solve_refined: initial relative residual is non-finite",
+    )
+  }
+  if best_res == 0.0 {
+    return (x, best_res)
+  }
+  for _step = 0; _step < max_steps; _step = _step + 1 {
+    let r = compensated_residual_vector(a, x, b)
+    let dx = self.solve(r)
+    let cand = add_vec(x, dx)
+    if !is_finite_vector(cand) {
+      break
+    }
+    let cand_res = relative_residual(a, cand, b)
+    if !is_finite_val(cand_res) {
+      break
+    }
+    if cand_res < best_res {
+      x = cand
+      best_res = cand_res
+      if best_res <= tol {
+        break
+      }
+    } else {
+      break
+    }
+  }
+  (x, best_res)
+}
