@@ -1,6 +1,6 @@
 # sparse-linalg
 
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.4.0-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.5.0-blue)](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg)
 [![CI](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml/badge.svg)](https://github.com/lhw153766-ctrl/sparse-linalg/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
@@ -11,7 +11,7 @@ nonsymmetric eigenvalue solvers that work on matrices too large to store
 densely.
 
 Package
-[`lhw153766-ctrl/sparse-linalg@0.4.0`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
+[`lhw153766-ctrl/sparse-linalg@0.5.0`](https://mooncakes.io/docs/lhw153766-ctrl/sparse-linalg).
 
 A 100,000 x 100,000 matrix with about ten non-zeros per row has 10<sup>10</sup>
 dense entries — roughly 80 GB as `Double`, which no machine you are likely to
@@ -40,14 +40,19 @@ Arnoldi eigensolvers are tested across `wasm`, `wasm-gc`, `js`, and `native`.
 | `graph` | Degree, adjacency construction, Laplacians, connected components, PageRank |
 | `semiring` | `BoolSemiring` and `MinPlus`, which turn the same product into reachability or shortest paths |
 
-11,903 lines of non-test MoonBit (11 library packages, the `integration/`
-dense reference support, and 10 examples), plus 9,848 lines of tests (**381
+11,948 lines of non-test MoonBit (11 library packages, the `integration/`
+dense reference support, and 10 examples), plus 9,850 lines of tests (**381
 tests** passing on `wasm`, `wasm-gc`, `js`, and `native`).
+
+## What's new in 0.5.0
+
+- **`moonc >= 1.0.0-rc3` full migration**: migrated all 24 derived types to `#derive(...)`, qualified blackbox test symbols with `@solve.`, removed an unused `double` import in `eigen/moon.pkg`, and formatted the entire repository with 1.0.0-rc3 `moon fmt` (`Int32`, `param~ : T = v`).
+- **Strict CI gates**: CI now enforces `moon check --target all --deny-warn`, `moon build --target all`, `moon test --target all`, `moon test --target all --release`, and strict `moon fmt --check` (zero warnings, zero formatting diffs) on Linux, macOS, and Windows.
 
 ## What's new in 0.4.0
 
 - **LU iterative refinement** (`solve/lu.mbt`): `LuFactor::solve_refined(a, b,
-  max_steps?, tol?) -> (Array[Double], Double)` starts from `self.solve(b)`,
+  max_steps~, tol~) -> (Array[Double], Double)` starts from `self.solve(b)`,
   forms the compensated residual `r = b - A x`, solves `A dx = r` with the same
   factor, and accepts `x + dx` only when the true compensated relative residual
   strictly decreases. On an ill-conditioned signed-Pascal system it improves
@@ -170,7 +175,7 @@ moon run examples/sparse_lu
   LU (natural) : factor nnz = 16038 (L=8019, U=8019), rel_res = 1.0604911911793198e-15
   LU (AMD)     : factor nnz = 7560 (L=3780, U=3780, 47.13804713804714% of natural), rel_res = 5.927993754276438e-16
   GMRES+ILU(0) : iters = 8, converged = true, rel_res = 6.1193402342243775e-12
-  GMRES+ILUT   : nnz = 4238, iters = 4, converged = true, rel_res = 6.856336040673007e-11
+  GMRES+ILUT   : nnz = 5207, iters = 3, converged = true, rel_res = 4.548130264456638e-11
 
 moon run examples/spectral_partition
 Spectral partitioning of a 2-community graph (40 vertices, nnz = 366)
@@ -188,11 +193,17 @@ Sparse least squares (120x40, nnz = 354)
 
 ## Install
 
-Add the dependency to your `moon.mod`:
+Requires **`moonc >= 1.0.0-rc3`**. Add the dependency to your project:
+
+```
+moon add lhw153766-ctrl/sparse-linalg
+```
+
+Or declare it directly in `moon.mod`:
 
 ```
 import {
-  "lhw153766-ctrl/sparse-linalg@0.4.0",
+  "lhw153766-ctrl/sparse-linalg@0.5.0",
 }
 ```
 
@@ -428,16 +439,17 @@ right-hand side rather than by the size of the starting residual.
 
 ```
 moon update
-moon check --target all
+moon check --target all --deny-warn
 moon build --target all
 moon test  --target all
+moon test  --target all --release
 moon fmt --check
 ```
 
 381 tests, passing on `wasm`, `wasm-gc`, `js`, and `native`. CI runs the same
-commands on Linux, macOS and Windows (`moon fmt --check` is advisory because
-rolling-latest upstream `moon fmt` introduces newer migration rules such as
-`Int` -> `Int32` than the pinned local toolchain).
+commands on Linux, macOS and Windows; `moon check --target all --deny-warn`,
+`moon test --target all --release`, and `moon fmt --check` are all strict
+required gates (no `continue-on-error`).
 
 Three kinds of test are used, and the distinction matters:
 
@@ -455,10 +467,10 @@ Three kinds of test are used, and the distinction matters:
   number, so only a second implementation disagrees visibly. The two share no
   code path.
 
-`moon check --target all --deny-warn` is clean on the pinned `0.1.20260904`
-toolchain (zero warnings, zero errors across all four targets); on rolling
-upstream toolchains, existing `derive(...)` attributes emit `deprecated_syntax`
-notices only.
+`moon check --target all --deny-warn` and `moon fmt --check` are clean under
+`moonc >= 1.0.0-rc3` (zero warnings and zero errors across all four targets),
+with `#derive(...)` attributes before type declarations and fully qualified
+`@pkg.` symbols in black-box tests.
 
 The published artifact was checked separately from the working tree: version
 0.1.0 was installed into a fresh project from the registry, and a test there

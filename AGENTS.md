@@ -66,7 +66,12 @@ Read this entire file before editing code or running refactors.
 
 - Organize MoonBit files in block style separated by `///|`.
 - Prefer assertion tests (`assert_eq`, `assert_true`) for deterministic numeric
-  results; use `derive(Debug)` + `debug_inspect` for structured snapshots.
+  results; use `#derive(Debug)` + `debug_inspect` for structured snapshots.
+- Use `#derive(...)` before the type declaration (1.0.0-rc3 syntax); postfix
+  `} derive(...)` is a deprecated-syntax warning under `--deny-warn`.
+- In black-box tests, explicitly qualify symbols from this package with the
+  package prefix (e.g. `@solve.cg`, `@solve.Precond`), never rely on implicit
+  test-package imports.
 - Keep deprecated blocks in `deprecated.mbt` if ever needed.
 - Explicitly import `"moonbitlang/core/math"` / `"moonbitlang/core/bench"` in
   `moon.pkg` (under `for "test"` or `for "wbtest"` when only used in tests) to
@@ -78,24 +83,28 @@ Read this entire file before editing code or running refactors.
 
 ## 4. Toolchain & Scope Discipline
 
+- Required toolchain: `moonc >= 1.0.0-rc3` (verify with `moon version --all`).
+  The codebase is formatted to the 1.0.0-rc3 rules and must keep
+  `moon fmt --check` at zero diff.
 - Work in **small, single-package, atomic tasks** (one package, one feature, or
   one audit round per commit). Run `moon info` and check `.mbti` diffs after
   every change: if `.mbti` is unchanged, the public API surface did not shift.
-- Check `moon version --all` before formatting. Do **not** mix toolchain-wide
-  `moon fmt` migration churn (e.g. `Int` -> `Int32` on newer upstream
-  toolchains) with feature or bugfix commits; if migrating the codebase to a
-  newer toolchain, do it in a dedicated commit and verify all four targets.
+- Do **not** mix toolchain-wide `moon fmt` migration churn with feature or
+  bugfix changes; if migrating the codebase to a newer toolchain, do it in a
+  dedicated change and verify all four targets.
 
 ## 5. Mandatory Verification Gate
 
 Run and verify all of these before finishing any task:
 
 ```bash
+moon version --all
 moon info
 moon fmt
 moon check --target all --deny-warn
 moon build --target all
 moon test --target all
+moon test --target all --release
 moon fmt --check
 ```
 

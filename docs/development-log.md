@@ -467,8 +467,8 @@ shows every v0.2.0/v0.3.0 new file above 90%:
 
 ## v0.4.0 (2026-12-23)
 
-Expanded `sparse-linalg` to **21,751** MoonBit lines (11,903 non-test across
-11 library packages, `integration/` support, and 10 examples; 9,848 test lines);
+Expanded `sparse-linalg` to **21,798** MoonBit lines (11,948 non-test across
+11 library packages, `integration/` support, and 10 examples; 9,850 test lines);
 **381 tests** pass on `wasm`, `wasm-gc`, `js`, and `native`.
 
 - **`solve/lu.mbt` — `LuFactor::solve_refined`**: iterative refinement using
@@ -561,3 +561,31 @@ Coverage after `moon test --target wasm --enable-coverage`:
 The 11 library packages plus `integration/` support total **4,358 / 4,707**
 coverable lines (92.6%); the raw full-summary total including the executable
 example sources is 4,358 / 5,310.
+
+## v0.5.0 — moonc v1.0.0-rc3 migration (2026-12-28)
+
+Verified toolchain: `moon 0.1.20261218` + `moonc v1.0.0-rc3+59b6157b9`
+(`moon version --all`). The library was migrated to the 1.0.0-rc3 strict
+warning standard without deleting tests, loosening tolerances, or changing
+package dependencies, and `moon.mod` was bumped to `0.5.0` for `moonc v1.0.0-rc3`
+publication on `mooncakes.io`.
+
+- **Warning [0027] (`deprecated_syntax`)**: moved all postfix `} derive(...)`
+  attributes (23 reported warnings across the tree; all 24 derived type
+  declarations were normalized) to `#derive(...)` before the type declaration.
+- **Warning [0025] (`test_unqualified_package`)**: qualified 12 implicit
+  black-box test symbol uses in `solve/v03_test.mbt` with `@solve.` (for
+  example `@solve.cg`, `@solve.Precond`, `@solve.SsorPrecond`,
+  `@solve.LuFactor`, `@solve.relative_residual`).
+- **Warning [0029] (`unused_package`)**: removed the unused
+  `moonbitlang/core/double` import from `eigen/moon.pkg`.
+- Ran `moon fmt` and `moon info`; `moon fmt --check` exits 0 with zero diff and
+  all generated interfaces remain in sync.
+- `moon check --target wasm|wasm-gc|js --deny-warn` reports 0 warnings and
+  0 errors on each target; the full 381-test suite passes on all backends,
+  including the `--release` runs.
+- CI now requires `moon check --target all --deny-warn`, `moon test --target
+  all --release`, and `moon fmt --check` (the old advisory `continue-on-error`
+  formatting step was removed). README and API docs were updated to the
+  `moonc >= 1.0.0-rc3` standard and current measured line counts:
+  11,948 non-test / 9,850 test lines (21,798 total).

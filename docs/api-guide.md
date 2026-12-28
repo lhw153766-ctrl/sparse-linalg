@@ -2,7 +2,9 @@
 
 A task-oriented map from "what are you trying to solve" to the right
 `sparse-linalg` routine. All snippets use the public API with the same module
-aliases as the examples (`@coo`, `@csr`, `@solve`, `@eigen`, `@reorder`).
+aliases as the examples (`@coo`, `@csr`, `@solve`, `@eigen`, `@reorder`,
+`@err`) and follow `moonc >= 1.0.0-rc3` syntax (including `#derive(...)`
+before type declarations in user-defined types).
 
 ## 1. Assemble and store
 
@@ -35,7 +37,7 @@ let y = csr.spmv([1.0, 1.0, 1.0])
 |---|---|---|
 | Symmetric positive definite | `@solve.CholeskyFactor::new_checked(a)` (validates symmetry) or `new(a)` | `solve`, `solve_lower`, `solve_upper`, `log_determinant`, `nnz`, `reconstruct` |
 | Symmetric indefinite / saddle point | `@solve.LdltFactor::new_with_amd(a)` (or `new`, `new_checked` for symmetry) | `solve`, `solve_multi`, `inertia() -> (pos, neg, zero)`, `log_abs_determinant() -> (log|det|, sign)`, `nnz` |
-| General nonsymmetric square | `@solve.LuFactor::new_with_amd(a, pivot_tol?)` (or `new`) | `solve`, `solve_transpose`, `solve_multi`, `refactorize(a2, pivot_tol?)` reusing the AMD ordering, `log_abs_determinant()`, `solve_refined(a, b, max_steps?, tol?)` |
+| General nonsymmetric square | `@solve.LuFactor::new_with_amd(a, pivot_tol~)` (or `new`) | `solve`, `solve_transpose`, `solve_multi`, `refactorize(a2, pivot_tol~)` reusing the AMD ordering, `log_abs_determinant()`, `solve_refined(a, b, max_steps~, tol~)` |
 
 `LuFactor::solve_refined` performs iterative refinement using the existing
 factorization and the compensated residual `relative_residual`: starting from
@@ -61,9 +63,9 @@ let (xr, rel) = lu.solve_refined(csr, b, max_steps=5)
 
 ### 2.2 Iterative Krylov solvers
 
-All solvers take `options? : SolverOptions = SolverOptions::new(tol, max_iter)`
-(defaults: `tol = 1e-10`, `max_iter = 1000`), `precond? : Precond`, and
-`initial? : Array[Double]?` (warm start). They return `SolveResult` with
+All solvers take `options~ : SolverOptions = SolverOptions::new(tol, max_iter)`
+(defaults: `tol = 1e-10`, `max_iter = 1000`), `precond~ : Precond`, and
+`initial~ : Array[Double]?` (warm start). They return `SolveResult` with
 `x`, `iterations`, `residual` (compensated relative residual), and `converged`
 reported separately from the iteration budget.
 
@@ -71,8 +73,8 @@ reported separately from the iteration budget.
 |---|---|---|
 | SPD | `@solve.cg(a, b, ...)` | SPD preconditioner (`Identity`, `Jacobi`, `Ic0`, `Ssor`); non-positive `p^T A p` raises `UnsupportedMatrix` |
 | Symmetric indefinite | `@solve.minres(a, b, ...)` | Requires symmetric `a` and SPD preconditioner; rejects `Ilu0`/`Ilut` |
-| General square | `@solve.bicgstab(a, b, ...)`, `@solve.gmres(a, b, restart?, ...)`, `@solve.tfqmr(a, b, ...)` | Any `Precond`; GMRES is restarted right-preconditioned with Givens rotations; TFQMR is transpose-free (Freund 1993 / Saad Alg. 7.8) |
-| Rectangular least squares / Tikhonov | `@solve.lsqr(a, b, damp?, ...)` | `A x = b` in the least-squares sense, with optional `damp`; verifies residual or normal-equation gradient |
+| General square | `@solve.bicgstab(a, b, ...)`, `@solve.gmres(a, b, restart~, ...)`, `@solve.tfqmr(a, b, ...)` | Any `Precond`; GMRES is restarted right-preconditioned with Givens rotations; TFQMR is transpose-free (Freund 1993 / Saad Alg. 7.8) |
+| Rectangular least squares / Tikhonov | `@solve.lsqr(a, b, damp~, ...)` | `A x = b` in the least-squares sense, with optional `damp`; verifies residual or normal-equation gradient |
 
 `tfqmr` applies extreme-scale normalization (up-scaling subnormal systems,
 down-scaling huge systems when no nonzero entry would underflow) and checks
@@ -99,11 +101,11 @@ let r_warm = @solve.cg(spd, b, options=opts, initial=Some(previous_x))
 | Preconditioner | Constructor / enum | Use when |
 |---|---|---|
 | Identity | `@solve.Precond::Identity` (`"identity"`) | Baseline or easy problems |
-| Jacobi | `@solve.JacobiPrecond::new(a)` / `Precond::Jacobi` (`"jacobi"`) | Cheap diagonal scaling; requires finite nonzero diagonal with representable reciprocals |
-| ILU(0) | `@solve.Ilu0Precond::new(a)` / `Precond::Ilu0` (`"ilu0"`) | General sparse nonsymmetric matrices; keeps the sparsity pattern |
-| IC(0) | `@solve.Ic0Precond::new(a, shift?)` / `Precond::Ic0` (`"ic0"`) | SPD matrices; optional diagonal shift for robustness; SPD on SPD inputs |
-| ILUT(p, tau) | `@solve.IlutPrecond::new(a, fill?, drop_tol?)` / `Precond::Ilut` (`"ilut"`) | Nonsymmetric matrices where extra fill reduces iterations; Saad Algorithm 10.6 |
-| SSOR | `@solve.SsorPrecond::new(a, omega?)` / `Precond::Ssor` (`"ssor"`) | SPD matrices; requires `0 < omega < 2`; SPD on SPD inputs |
+| Jacobi | `@solve.JacobiPrecond::new(a)` / `@solve.Precond::Jacobi` (`"jacobi"`) | Cheap diagonal scaling; requires finite nonzero diagonal with representable reciprocals |
+| ILU(0) | `@solve.Ilu0Precond::new(a)` / `@solve.Precond::Ilu0` (`"ilu0"`) | General sparse nonsymmetric matrices; keeps the sparsity pattern |
+| IC(0) | `@solve.Ic0Precond::new(a, shift~)` / `@solve.Precond::Ic0` (`"ic0"`) | SPD matrices; optional diagonal shift for robustness; SPD on SPD inputs |
+| ILUT(p, tau) | `@solve.IlutPrecond::new(a, fill~, drop_tol~)` / `@solve.Precond::Ilut` (`"ilut"`) | Nonsymmetric matrices where extra fill reduces iterations; Saad Algorithm 10.6 |
+| SSOR | `@solve.SsorPrecond::new(a, omega~)` / `@solve.Precond::Ssor` (`"ssor"`) | SPD matrices; requires `0 < omega < 2`; SPD on SPD inputs |
 
 `@solve.Precond::for_matrix("ssor", a)` picks one by name; all variants
 `apply` a preconditioner and reject non-finite results.
@@ -114,9 +116,9 @@ let r_warm = @solve.cg(spd, b, options=opts, initial=Some(previous_x))
 |---|---|
 | Symmetric `A x = lambda x`, few extreme eigenpairs | `@eigen.lanczos(a, k, which=@eigen.WhichEigen::SmallestAlgebraic)` (also `LargestAlgebraic`, `LargestMagnitude`) |
 | Symmetric eigenpairs nearest a target `sigma` (smallest magnitude after shift) | `@eigen.lanczos_shift_invert(a, sigma, k)` |
-| Generalized symmetric `A x = lambda M x` with SPD `M` | `@eigen.lanczos_generalized(a, m, k, which?)` |
+| Generalized symmetric `A x = lambda M x` with SPD `M` | `@eigen.lanczos_generalized(a, m, k, which~)` |
 | Generalized eigenpairs near `sigma` with SPD `M` | `@eigen.lanczos_generalized_shift_invert(a, m, sigma, k)` |
-| Nonsymmetric real matrix, few eigenvalues (complex conjugate pairs included) | `@eigen.arnoldi_eigen(a, k, which=@eigen.WhichNonsym::SmallestReal)` (also `LargestReal`, `LargestMagnitude`, `krylov_dim?`, `max_restarts?`) |
+| Nonsymmetric real matrix, few eigenvalues (complex conjugate pairs included) | `@eigen.arnoldi_eigen(a, k, which=@eigen.WhichNonsym::SmallestReal)` (also `LargestReal`, `LargestMagnitude`, `krylov_dim~`, `max_restarts~`) |
 | Dominant eigenvalue/eigenvector and power iteration | `@eigen.power_iteration(a)` |
 
 Symmetric results (`EigenResult`) contain `values : Array[Double]`,
@@ -167,7 +169,7 @@ let x = @reorder.unpermute_vec(x_perm, perm)
 
 ## 5. Errors and resource limits
 
-All fallible APIs raise `@types.SparseError` (`IndexOutOfBounds`,
+All fallible APIs raise `@err.SparseError` (`IndexOutOfBounds`,
 `DimensionMismatch`, `NotSquare`, `NotPositiveDefinite`, `SingularPivot`,
 `NotConverged`, `UnsupportedMatrix`, `ParseError`).
 Shapes are limited to 1,000,000 per dimension, sparse entries to 10,000,000,
