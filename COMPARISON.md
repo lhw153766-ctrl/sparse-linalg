@@ -54,7 +54,7 @@ Capability by capability, from its generated interface:
 | BiCGSTAB | `bicgstab_solve` | `bicgstab` |
 | GMRES | `gmres_solve`, `fgmres_solve` | `gmres`, restarted |
 | Other Krylov methods | TFQMR, MINRES | **TFQMR** (transpose-free quasi-minimal residual), **MINRES** (symmetric indefinite, SPD precond), **LSQR** (rectangular & Tikhonov damped) |
-| **Warm starting** | **none** — no solver takes an initial guess | `initial?` on CG, BiCGSTAB, GMRES, MINRES, LSQR, and TFQMR |
+| **Warm starting** | **none** — no solver takes an initial guess | `initial~` on CG, BiCGSTAB, GMRES, MINRES, LSQR, and TFQMR |
 | ILU(0) preconditioner | `Ilu0Preconditioner` | `Ilu0Precond` |
 | Other preconditioners | incomplete Cholesky, **block Jacobi**, SSOR | **IC(0)** (`Ic0Precond`, optional shift), **ILUT(p, tau)** (`IlutPrecond`), **SSOR** (`SsorPrecond`, `0 < omega < 2`) |
 | Stationary iterations | **Jacobi, SOR** | none |
