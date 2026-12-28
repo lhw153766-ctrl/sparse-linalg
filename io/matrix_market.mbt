@@ -24,6 +24,7 @@
 
 ///|
 /// The parsed header of a Matrix Market file.
+#derive(Debug, Eq)
 pub(all) struct MatrixMarketHeader {
   /// `matrix` or `vector`.
   object : String
@@ -33,19 +34,20 @@ pub(all) struct MatrixMarketHeader {
   field : String
   /// `general`, `symmetric`, `skew-symmetric` or `hermitian`.
   symmetry : String
-} derive(Debug, Eq)
+}
 
 ///|
 /// A parsed file: the matrix, its header, and the declared size line.
+#derive(Debug)
 pub(all) struct MatrixMarketFile {
   matrix : @coo.Coo[Double]
   header : MatrixMarketHeader
   /// The `nrows ncols nnz` triple as written in the file, before symmetry was
   /// expanded. Kept so that a round trip can be checked against the original.
-  declared_rows : Int
-  declared_cols : Int
-  declared_nnz : Int
-} derive(Debug)
+  declared_rows : Int32
+  declared_cols : Int32
+  declared_nnz : Int32
+}
 
 ///|
 fn parse_error(msg : String) -> @err.SparseError {
@@ -173,7 +175,7 @@ fn is_integer_token(s : String) -> Bool {
 }
 
 ///|
-fn require_int(s : String, what : String) -> Int raise @err.SparseError {
+fn require_int(s : String, what : String) -> Int32 raise @err.SparseError {
   if !is_integer_token(s) {
     raise parse_error("expected an integer for " + what + ", got '" + s + "'")
   }
@@ -558,8 +560,8 @@ pub fn parse_matrix_market_full(
 ///|
 fn add_entry(
   coo : @coo.Coo[Double],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
   v : Double,
   symmetry : String,
 ) -> Unit raise @err.SparseError {
@@ -661,7 +663,7 @@ pub fn write_matrix_market_symmetric(
   let rows = a.rows()
   let cols = a.cols()
   let vals = a.vals()
-  let kept : Array[Int] = Array(capacity=vals.length())
+  let kept : Array[Int32] = Array(capacity=vals.length())
   for k = 0; k < vals.length(); k = k + 1 {
     if rows[k] >= cols[k] {
       kept.push(k)

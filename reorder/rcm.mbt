@@ -19,7 +19,7 @@
 ///
 /// This is the quantity RCM is trying to reduce, and the one to measure before
 /// and after to see whether a reordering helped.
-pub fn bandwidth(a : @csr.Csr[Double]) -> Int {
+pub fn bandwidth(a : @csr.Csr[Double]) -> Int32 {
   let rp = a.row_ptr()
   let ci = a.col_idx()
   let mut worst = 0
@@ -40,7 +40,7 @@ pub fn bandwidth(a : @csr.Csr[Double]) -> Int {
 ///
 /// A better predictor of factorisation cost than the bandwidth, because it
 /// measures the total work rather than the worst single row.
-pub fn profile(a : @csr.Csr[Double]) -> Int {
+pub fn profile(a : @csr.Csr[Double]) -> Int32 {
   let rp = a.row_ptr()
   let ci = a.col_idx()
   let mut total = 0
@@ -58,10 +58,10 @@ pub fn profile(a : @csr.Csr[Double]) -> Int {
 ///|
 /// The inverse of a permutation: `inv[perm[i]] = i`.
 pub fn invert_permutation(
-  perm : Array[Int],
-) -> Array[Int] raise @err.SparseError {
+  perm : Array[Int32],
+) -> Array[Int32] raise @err.SparseError {
   let n = perm.length()
-  let inv : Array[Int] = Array::make(n, -1)
+  let inv : Array[Int32] = Array::make(n, -1)
   for i = 0; i < n; i = i + 1 {
     let p = perm[i]
     if p < 0 || p >= n {
@@ -81,7 +81,7 @@ pub fn invert_permutation(
 
 ///|
 /// True when the array is a permutation of `0..n-1`.
-pub fn is_permutation(perm : Array[Int], n : Int) -> Bool {
+pub fn is_permutation(perm : Array[Int32], n : Int32) -> Bool {
   if perm.length() != n {
     return false
   }
@@ -107,7 +107,7 @@ pub fn is_permutation(perm : Array[Int], n : Int) -> Bool {
 /// entries and the same eigenvalues. Only the factorisation cost changes.
 pub fn permute(
   a : @csr.Csr[Double],
-  perm : Array[Int],
+  perm : Array[Int32],
 ) -> @csr.Csr[Double] raise @err.SparseError {
   let n = a.nrows()
   if !is_permutation(perm, n) {
@@ -140,7 +140,7 @@ pub fn permute(
 /// vertex is a cheap stand-in for an extremity.
 pub fn reverse_cuthill_mckee(
   a : @csr.Csr[Double],
-) -> Array[Int] raise @err.SparseError {
+) -> Array[Int32] raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
@@ -152,13 +152,13 @@ pub fn reverse_cuthill_mckee(
   let ci = a.col_idx()
   let deg = @graph.degree(a)
   let visited : Array[Bool] = Array::make(n, false)
-  let order : Array[Int] = Array(capacity=n)
+  let order : Array[Int32] = Array(capacity=n)
   // Queue reused across components; `head` walks it and `order` grows with it,
   // so the BFS order and the output order are the same array.
   let mut component = 0
   // Reused scratch buffer for per-vertex neighbour collections (avoids one
   // allocation per visited vertex in the hot BFS loop).
-  let neighbours : Array[Int] = []
+  let neighbours : Array[Int32] = []
   while component < n {
     // Start from the unvisited vertex of lowest degree.
     let mut start = -1
@@ -202,7 +202,7 @@ pub fn reverse_cuthill_mckee(
   // Reverse the breadth-first order — this is the R in RCM — and convert the
   // resulting sequence into a permutation vector. `order[pos]` is the vertex
   // that ends up at position `pos`, so inverting it gives `perm[old] = new`.
-  let perm : Array[Int] = Array::make(n, 0)
+  let perm : Array[Int32] = Array::make(n, 0)
   for pos = 0; pos < n; pos = pos + 1 {
     perm[order[n - 1 - pos]] = pos
   }
@@ -214,7 +214,7 @@ pub fn reverse_cuthill_mckee(
 /// reordered matrix and the permutation that produced it.
 pub fn reorder_rcm(
   a : @csr.Csr[Double],
-) -> (@csr.Csr[Double], Array[Int]) raise @err.SparseError {
+) -> (@csr.Csr[Double], Array[Int32]) raise @err.SparseError {
   let perm = reverse_cuthill_mckee(a)
   (permute(a, perm), perm)
 }

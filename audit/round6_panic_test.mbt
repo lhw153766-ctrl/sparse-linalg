@@ -680,8 +680,8 @@ test "r6p eigen solver validation, fallbacks, and capacity guards" {
       let _ = @eigen.arnoldi_eigen(empty6000, 1, krylov_dim=n)
     }),
   )
-  let diag_rp : Array[Int] = Array::makei(n + 1, i => i)
-  let diag_ci : Array[Int] = Array::makei(n, i => i)
+  let diag_rp : Array[Int32] = Array::makei(n + 1, i => i)
+  let diag_ci : Array[Int32] = Array::makei(n, i => i)
   let diag_v : Array[Double] = Array::make(n, 1.0)
   let diag6000 = @csr.Csr::new(n, n, diag_rp, diag_ci, diag_v)
   assert_true(

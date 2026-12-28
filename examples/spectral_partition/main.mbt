@@ -8,7 +8,7 @@
 fn main raise {
   let cluster = 20
   let n = cluster * 2
-  let edges : Array[(Int, Int)] = []
+  let edges : Array[(Int32, Int32)] = []
   // Two dense communities connected by only 3 bridge edges.
   for i = 0; i < cluster; i = i + 1 {
     for step = 1; step <= 4; step = step + 1 {

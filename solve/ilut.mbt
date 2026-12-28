@@ -15,12 +15,13 @@
 ///
 /// `L` is stored row-by-row in CSR format containing only the lower triangle,
 /// with the diagonal `L[i, i]` as the last entry in each row.
+#derive(Debug)
 pub struct Ic0Precond {
-  n : Int
-  row_ptr : Array[Int]
-  col_idx : Array[Int]
+  n : Int32
+  row_ptr : Array[Int32]
+  col_idx : Array[Int32]
   vals : Array[Double]
-} derive(Debug)
+}
 
 ///|
 /// Compute the IC(0) factorization of a symmetric matrix `a + shift * I`.
@@ -28,7 +29,7 @@ pub struct Ic0Precond {
 /// Raises `NotPositiveDefinite` if any pivot becomes non-positive.
 pub fn Ic0Precond::new(
   a : @csr.Csr[Double],
-  shift? : Double = 0.0,
+  shift~ : Double = 0.0,
 ) -> Ic0Precond raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -58,8 +59,8 @@ pub fn Ic0Precond::new(
   let aci = a.col_idx()
   let ava = a.vals()
   // Extract lower-triangular CSR pattern with mandatory diagonal in each row.
-  let row_ptr : Array[Int] = Array::make(n + 1, 0)
-  let col_idx : Array[Int] = []
+  let row_ptr : Array[Int32] = Array::make(n + 1, 0)
+  let col_idx : Array[Int32] = []
   let vals : Array[Double] = []
   for i = 0; i < n; i = i + 1 {
     let mut has_diag = false
@@ -131,7 +132,7 @@ pub fn Ic0Precond::new(
 
 ///|
 /// Number of stored entries in the lower-triangular factor `L`.
-pub fn Ic0Precond::nnz(self : Ic0Precond) -> Int {
+pub fn Ic0Precond::nnz(self : Ic0Precond) -> Int32 {
   self.vals.length()
 }
 
@@ -196,18 +197,19 @@ pub fn Ic0Precond::apply(
 /// `L` stores strictly lower entries in CSR format (implicit unit diagonal).
 /// `U` stores the diagonal `U[i, i]` first in each row, followed by strictly
 /// upper entries in ascending column order.
+#derive(Debug)
 pub struct IlutPrecond {
-  n : Int
-  l_row_ptr : Array[Int]
-  l_col_idx : Array[Int]
+  n : Int32
+  l_row_ptr : Array[Int32]
+  l_col_idx : Array[Int32]
   l_vals : Array[Double]
-  u_row_ptr : Array[Int]
-  u_col_idx : Array[Int]
+  u_row_ptr : Array[Int32]
+  u_col_idx : Array[Int32]
   u_vals : Array[Double]
-} derive(Debug)
+}
 
 ///|
-fn min_heap_push(heap : Array[Int], value : Int) -> Unit {
+fn min_heap_push(heap : Array[Int32], value : Int32) -> Unit {
   let mut idx = heap.length()
   heap.push(value)
   while idx > 0 {
@@ -223,7 +225,7 @@ fn min_heap_push(heap : Array[Int], value : Int) -> Unit {
 }
 
 ///|
-fn min_heap_pop(heap : Array[Int]) -> Int {
+fn min_heap_pop(heap : Array[Int32]) -> Int32 {
   let top = heap[0]
   let last = heap.unsafe_pop()
   let len = heap.length()
@@ -256,15 +258,15 @@ fn min_heap_pop(heap : Array[Int]) -> Int {
 /// Filter candidates by magnitude threshold, retain at most `fill` largest
 /// entries, and return their column indices sorted ascending.
 fn select_kept_cols(
-  cands : Array[Int],
+  cands : Array[Int32],
   w : Array[Double],
   tau : Double,
-  fill : Int,
-) -> Array[Int] {
+  fill : Int32,
+) -> Array[Int32] {
   if fill == 0 {
     return []
   }
-  let survivors : Array[Int] = []
+  let survivors : Array[Int32] = []
   for c in cands {
     let abs_v = Double::abs(w[c])
     if abs_v >= tau && abs_v > 0.0 {
@@ -286,8 +288,8 @@ fn select_kept_cols(
 /// iteration reduction on typical sparse PDE and advection-diffusion matrices.
 pub fn IlutPrecond::new(
   a : @csr.Csr[Double],
-  fill? : Int = 10,
-  drop_tol? : Double = 1.0e-4,
+  fill~ : Int32 = 10,
+  drop_tol~ : Double = 1.0e-4,
 ) -> IlutPrecond raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -324,17 +326,17 @@ pub fn IlutPrecond::new(
   let arp = a.row_ptr()
   let aci = a.col_idx()
   let ava = a.vals()
-  let l_row_ptr : Array[Int] = Array::make(n + 1, 0)
-  let l_col_idx : Array[Int] = []
+  let l_row_ptr : Array[Int32] = Array::make(n + 1, 0)
+  let l_col_idx : Array[Int32] = []
   let l_vals : Array[Double] = []
-  let u_row_ptr : Array[Int] = Array::make(n + 1, 0)
-  let u_col_idx : Array[Int] = []
+  let u_row_ptr : Array[Int32] = Array::make(n + 1, 0)
+  let u_col_idx : Array[Int32] = []
   let u_vals : Array[Double] = []
   let w : Array[Double] = Array::make(n, 0.0)
-  let mark : Array[Int] = Array::make(n, -1)
-  let heap : Array[Int] = []
-  let l_cand : Array[Int] = []
-  let u_cand : Array[Int] = []
+  let mark : Array[Int32] = Array::make(n, -1)
+  let heap : Array[Int32] = []
+  let l_cand : Array[Int32] = []
+  let u_cand : Array[Int32] = []
   for i = 0; i < n; i = i + 1 {
     heap.clear()
     l_cand.clear()
@@ -458,7 +460,7 @@ pub fn IlutPrecond::new(
 ///|
 /// Total number of stored entries across `L` (strictly lower) and `U`
 /// (including diagonal).
-pub fn IlutPrecond::nnz(self : IlutPrecond) -> Int {
+pub fn IlutPrecond::nnz(self : IlutPrecond) -> Int32 {
   self.l_vals.length() + self.u_vals.length()
 }
 

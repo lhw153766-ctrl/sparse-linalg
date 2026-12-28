@@ -90,8 +90,8 @@ test "lu solves non-symmetric advection-diffusion and indefinite saddle point" {
 ///|
 test "lu with amd drastically reduces fill-in on arrow matrix" {
   let n = 25
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   // Row 0 connects to every column.
   for j = 0; j < n; j = j + 1 {

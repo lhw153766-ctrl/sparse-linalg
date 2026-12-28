@@ -62,12 +62,12 @@ fn small_graph() -> Unit raise @err.SparseError {
   println("")
   println("page       out  in   rank")
   let ranks = @graph.page_rank(a)
-  let in_degree : Array[Int] = Array::make(n, 0)
+  let in_degree : Array[Int32] = Array::make(n, 0)
   for l in links {
     let (_, to) = l
     in_degree[to] = in_degree[to] + 1
   }
-  let out_degree : Array[Int] = Array::make(n, 0)
+  let out_degree : Array[Int32] = Array::make(n, 0)
   for l in links {
     let (from, _) = l
     out_degree[from] = out_degree[from] + 1
@@ -105,7 +105,7 @@ fn small_graph() -> Unit raise @err.SparseError {
 /// against the 2,000-odd that are actually there.
 fn large_graph() -> Unit raise @err.SparseError {
   let n = 500
-  let links : Array[(Int, Int)] = Array(capacity=2500)
+  let links : Array[(Int32, Int32)] = Array(capacity=2500)
   // A deterministic pseudo-random graph: each page links to a handful of
   // others, biased towards low-numbered pages so that a clear ranking emerges
   // instead of a flat distribution.
@@ -161,7 +161,7 @@ fn large_graph() -> Unit raise @err.SparseError {
 
 ///|
 /// Right-pad a string to a fixed width so the columns line up.
-fn pad(s : String, width : Int) -> String {
+fn pad(s : String, width : Int32) -> String {
   let buf = StringBuilder::StringBuilder()
   buf.write_string(s)
   for _i = s.length(); _i < width; _i = _i + 1 {

@@ -19,9 +19,9 @@ fn raises(build : () -> Unit raise @err.SparseError) -> Bool {
 // k, which is what makes it a useful test case.
 
 ///|
-fn grid_graph(k : Int) -> @csr.Csr[Double] raise @err.SparseError {
+fn grid_graph(k : Int32) -> @csr.Csr[Double] raise @err.SparseError {
   let n = k * k
-  let edges : Array[(Int, Int)] = Array(capacity=2 * k * (k - 1))
+  let edges : Array[(Int32, Int32)] = Array(capacity=2 * k * (k - 1))
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
       let v = r * k + c
@@ -41,8 +41,8 @@ fn grid_graph(k : Int) -> @csr.Csr[Double] raise @err.SparseError {
 // that the arithmetic cannot overflow a 32-bit Int.
 
 ///|
-fn scramble(n : Int) -> Array[Int] {
-  let perm : Array[Int] = Array::make(n, 0)
+fn scramble(n : Int32) -> Array[Int32] {
+  let perm : Array[Int32] = Array::make(n, 0)
   for i = 0; i < n; i = i + 1 {
     perm[i] = i
   }

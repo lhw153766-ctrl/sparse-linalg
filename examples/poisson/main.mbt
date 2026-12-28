@@ -17,7 +17,7 @@
 ///|
 /// The full grid is `GRID x GRID` with the boundary pinned, leaving
 /// `(GRID - 2)^2` unknowns.
-const GRID : Int = 100
+const GRID : Int32 = 100
 
 ///|
 fn main raise {

@@ -8,10 +8,10 @@
 //   moon bench --target wasm-gc --release
 
 ///|
-fn bench_reorder_grid(k : Int) -> @csr.Csr[Double] {
+fn bench_reorder_grid(k : Int32) -> @csr.Csr[Double] {
   let n = k * k
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array(capacity=5 * n)
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array(capacity=5 * n)
   let va : Array[Double] = Array(capacity=5 * n)
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
@@ -41,10 +41,10 @@ fn bench_reorder_grid(k : Int) -> @csr.Csr[Double] {
 }
 
 ///|
-fn bench_reorder_star(leaves : Int) -> @csr.Csr[Double] {
+fn bench_reorder_star(leaves : Int32) -> @csr.Csr[Double] {
   let n = leaves + 1
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array(capacity=2 * leaves)
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array(capacity=2 * leaves)
   let va : Array[Double] = Array(capacity=2 * leaves)
   // Center 0 connects to every leaf 1..n-1.
   for j = 1; j < n; j = j + 1 {

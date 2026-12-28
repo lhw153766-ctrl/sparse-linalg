@@ -44,8 +44,8 @@ pub fn[F : Add + Default + Eq] add(
   let brp = b.row_ptr()
   let bcol = b.col_idx()
   let bval = b.vals()
-  let row_ptr : Array[Int] = Array(capacity=nrows + 1)
-  let out_col : Array[Int] = Array(capacity=0)
+  let row_ptr : Array[Int32] = Array(capacity=nrows + 1)
+  let out_col : Array[Int32] = Array(capacity=0)
   let out_val : Array[F] = Array(capacity=0)
   row_ptr.push(0)
   for i = 0; i < nrows; i = i + 1 {
@@ -88,8 +88,8 @@ pub fn[F : Sub + Default + Eq] sub(
   let brp = b.row_ptr()
   let bcol = b.col_idx()
   let bval = b.vals()
-  let row_ptr : Array[Int] = Array(capacity=nrows + 1)
-  let out_col : Array[Int] = Array(capacity=0)
+  let row_ptr : Array[Int32] = Array(capacity=nrows + 1)
+  let out_col : Array[Int32] = Array(capacity=0)
   let out_val : Array[F] = Array(capacity=0)
   row_ptr.push(0)
   for i = 0; i < nrows; i = i + 1 {
@@ -149,7 +149,7 @@ fn[F] check_same_shape(
 pub fn[F : Add + Mul + Default] spmm(
   a : @csr.Csr[F],
   b : Array[F],
-  b_ncols : Int,
+  b_ncols : Int32,
 ) -> Array[F] raise @err.SparseError {
   if b_ncols < 0 {
     raise @err.SparseError::DimensionMismatch(
@@ -216,8 +216,8 @@ pub fn[F : Add + Mul + Default + Eq] spgemm(
   let brp = b.row_ptr()
   let bcol = b.col_idx()
   let bval = b.vals()
-  let row_ptr : Array[Int] = Array(capacity=nrows + 1)
-  let out_col : Array[Int] = Array(capacity=0)
+  let row_ptr : Array[Int32] = Array(capacity=nrows + 1)
+  let out_col : Array[Int32] = Array(capacity=0)
   let out_val : Array[F] = Array(capacity=0)
   row_ptr.push(0)
   // Workspace reused across rows. `touched` records which columns were written
@@ -225,8 +225,8 @@ pub fn[F : Add + Mul + Default + Eq] spgemm(
   let acc : Array[F] = Array::make(ncols, Default::default())
   // Structural markers must not depend on the accumulator's numerical value:
   // cancellation back to zero must not enqueue a column for a second time.
-  let marked : Array[Int] = Array::make(ncols, -1)
-  let touched : Array[Int] = Array(capacity=ncols)
+  let marked : Array[Int32] = Array::make(ncols, -1)
+  let touched : Array[Int32] = Array(capacity=ncols)
   for i = 0; i < nrows; i = i + 1 {
     touched.clear()
     for k = arp[i]; k < arp[i + 1]; k = k + 1 {
@@ -260,11 +260,11 @@ pub fn[F : Add + Mul + Default + Eq] spgemm(
 /// The diagonal value is a parameter rather than a constant because the library
 /// is generic over the scalar type and there is no single notion of "one" that
 /// covers integers and floating point alike.
-pub fn[F] identity(n : Int, one : F) -> @csr.Csr[F] raise @err.SparseError {
+pub fn[F] identity(n : Int32, one : F) -> @csr.Csr[F] raise @err.SparseError {
   @err.check_sparse_shape(n, n)
   @err.check_workspace_capacity(3L * n.to_int64() + 1L)
-  let row_ptr : Array[Int] = Array::make(n + 1, 0)
-  let col_idx : Array[Int] = Array::make(n, 0)
+  let row_ptr : Array[Int32] = Array::make(n + 1, 0)
+  let col_idx : Array[Int32] = Array::make(n, 0)
   let vals : Array[F] = Array::make(n, one)
   for i = 0; i < n; i = i + 1 {
     row_ptr[i] = i
@@ -282,8 +282,8 @@ pub fn[F] identity(n : Int, one : F) -> @csr.Csr[F] raise @err.SparseError {
 /// are rarely exactly zero.
 pub fn[F] from_dense(
   dense : Array[F],
-  nrows : Int,
-  ncols : Int,
+  nrows : Int32,
+  ncols : Int32,
   is_stored : (F) -> Bool,
 ) -> @csr.Csr[F] raise @err.SparseError {
   let expected_len = @err.check_dense_capacity(nrows, ncols)
@@ -295,8 +295,8 @@ pub fn[F] from_dense(
       dense.length().to_string(),
     )
   }
-  let row_ptr : Array[Int] = Array::make(nrows + 1, 0)
-  let col_idx : Array[Int] = Array(capacity=0)
+  let row_ptr : Array[Int32] = Array::make(nrows + 1, 0)
+  let col_idx : Array[Int32] = Array(capacity=0)
   let vals : Array[F] = Array(capacity=0)
   for i = 0; i < nrows; i = i + 1 {
     for j = 0; j < ncols; j = j + 1 {
@@ -312,9 +312,9 @@ pub fn[F] from_dense(
 
 ///|
 fn[F] append_sparse(
-  indices : Array[Int],
+  indices : Array[Int32],
   values : Array[F],
-  index : Int,
+  index : Int32,
   value : F,
 ) -> Unit raise @err.SparseError {
   let _ = @err.check_sparse_nnz(indices.length().to_int64() + 1L)
@@ -333,8 +333,8 @@ pub fn[F : Default + Eq] drop_zeros(a : @csr.Csr[F]) -> @csr.Csr[F] {
   let rp = a.row_ptr()
   let ci = a.col_idx()
   let va = a.vals()
-  let row_ptr : Array[Int] = Array::make(nrows + 1, 0)
-  let out_col : Array[Int] = Array(capacity=a.nnz())
+  let row_ptr : Array[Int32] = Array::make(nrows + 1, 0)
+  let out_col : Array[Int32] = Array(capacity=a.nnz())
   let out_val : Array[F] = Array(capacity=a.nnz())
   for i = 0; i < nrows; i = i + 1 {
     for k = rp[i]; k < rp[i + 1]; k = k + 1 {

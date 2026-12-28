@@ -10,9 +10,9 @@
 // introduces no fill-in. That property is used below.
 
 ///|
-fn tridiagonal(n : Int) -> @csr.Csr[Double] {
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array::make(3 * n - 2, 0)
+fn tridiagonal(n : Int32) -> @csr.Csr[Double] {
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array::make(3 * n - 2, 0)
   let va : Array[Double] = Array::make(3 * n - 2, 0.0)
   let mut k = 0
   for i = 0; i < n; i = i + 1 {
@@ -312,8 +312,8 @@ test "bicgstab on a non-symmetric convection-like system" {
   // A tridiagonal with an asymmetric off-diagonal pair, which is what a
   // first-order upwind discretisation produces.
   let n = 30
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array::make(3 * n - 2, 0)
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array::make(3 * n - 2, 0)
   let va : Array[Double] = Array::make(3 * n - 2, 0.0)
   let mut k = 0
   for i = 0; i < n; i = i + 1 {
@@ -351,8 +351,8 @@ test "gmres solves a non-symmetric system" {
 ///|
 test "gmres on a larger non-symmetric system" {
   let n = 50
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array::make(3 * n - 2, 0)
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array::make(3 * n - 2, 0)
   let va : Array[Double] = Array::make(3 * n - 2, 0.0)
   let mut k = 0
   for i = 0; i < n; i = i + 1 {
@@ -476,15 +476,15 @@ test "relative_residual reports a wrong solution as not small" {
 ///|
 // The 5-point stencil on a `k x k` grid, built directly as CSR arrays so the
 // solver tests do not need the assembly package.
-fn warm_grid(k : Int) -> @csr.Csr[Double] {
+fn warm_grid(k : Int32) -> @csr.Csr[Double] {
   let n = k * k
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array(capacity=5 * n)
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array(capacity=5 * n)
   let va : Array[Double] = Array(capacity=5 * n)
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
       let v = r * k + c
-      let cols : Array[Int] = [v]
+      let cols : Array[Int32] = [v]
       if r > 0 {
         cols.push(v - k)
       }

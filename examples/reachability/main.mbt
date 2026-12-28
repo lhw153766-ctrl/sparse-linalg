@@ -35,7 +35,7 @@ fn main raise @err.SparseError {
 /// Transitive closure over the Boolean semiring.
 fn reachability() -> Unit raise @err.SparseError {
   // a to b to c to a is a cycle; c to d hangs off it; e to f is separate.
-  let edges : Array[(Int, Int)] = [(0, 1), (1, 2), (2, 0), (2, 3), (4, 5)]
+  let edges : Array[(Int32, Int32)] = [(0, 1), (1, 2), (2, 0), (2, 3), (4, 5)]
   let adjacency = bool_adjacency(edges)
   println("reachability, computed by squaring the adjacency matrix")
   println("  edges: " + edge_list(edges))
@@ -70,7 +70,7 @@ fn reachability() -> Unit raise @err.SparseError {
 fn shortest_paths() -> Unit raise @err.SparseError {
   // A weighted directed graph. The direct a to d edge is expensive; going via
   // b and c is cheaper, and only a closure finds that out.
-  let edges : Array[(Int, Int, Double)] = [
+  let edges : Array[(Int32, Int32, Double)] = [
     (0, 1, 1.0),
     (1, 2, 2.0),
     (2, 3, 1.0),
@@ -111,7 +111,7 @@ fn shortest_paths() -> Unit raise @err.SparseError {
 ///|
 /// Build an unweighted adjacency matrix over the Boolean semiring.
 fn bool_adjacency(
-  edges : Array[(Int, Int)],
+  edges : Array[(Int32, Int32)],
 ) -> @csr.Csr[@semiring.BoolSemiring] raise @err.SparseError {
   let n = names().length()
   let coo : @coo.Coo[@semiring.BoolSemiring] = @coo.Coo::empty(n, n)
@@ -125,7 +125,7 @@ fn bool_adjacency(
 ///|
 /// Build a weighted adjacency matrix over the min-plus semiring.
 fn weighted_adjacency(
-  edges : Array[(Int, Int, Double)],
+  edges : Array[(Int32, Int32, Double)],
 ) -> @csr.Csr[@semiring.MinPlus] raise @err.SparseError {
   let n = names().length()
   let coo : @coo.Coo[@semiring.MinPlus] = @coo.Coo::empty(n, n)
@@ -137,7 +137,7 @@ fn weighted_adjacency(
 }
 
 ///|
-fn edge_list(edges : Array[(Int, Int)]) -> String {
+fn edge_list(edges : Array[(Int32, Int32)]) -> String {
   let buf = StringBuilder::StringBuilder()
   for e in edges {
     let (u, v) = e
@@ -147,7 +147,7 @@ fn edge_list(edges : Array[(Int, Int)]) -> String {
 }
 
 ///|
-fn weighted_edge_list(edges : Array[(Int, Int, Double)]) -> String {
+fn weighted_edge_list(edges : Array[(Int32, Int32, Double)]) -> String {
   let buf = StringBuilder::StringBuilder()
   for e in edges {
     let (u, v, w) = e

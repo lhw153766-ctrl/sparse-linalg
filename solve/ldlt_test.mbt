@@ -14,8 +14,8 @@ fn ldlt_max_diff(a : Array[Double], b : Array[Double]) -> Double {
 
 ///|
 fn ldlt_csr_from_triplets(
-  n : Int,
-  entries : Array[(Int, Int, Double)],
+  n : Int32,
+  entries : Array[(Int32, Int32, Double)],
 ) -> @csr.Csr[Double] raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for e in entries {
@@ -113,7 +113,7 @@ test "LDLT supports diagonal, empty, and multiple right-hand sides" {
 ///|
 test "LDLT AMD reduces fill on symmetric arrow matrix" {
   let n = 25
-  let entries : Array[(Int, Int, Double)] = [(0, 0, 40.0)]
+  let entries : Array[(Int32, Int32, Double)] = [(0, 0, 40.0)]
   for j = 1; j < n; j = j + 1 {
     entries.push((0, j, -1.0))
     entries.push((j, 0, -1.0))

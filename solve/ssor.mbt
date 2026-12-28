@@ -10,22 +10,23 @@
 
 ///|
 /// Symmetric Successive Over-Relaxation preconditioner.
+#derive(Debug)
 pub struct SsorPrecond {
-  n : Int
+  n : Int32
   omega : Double
-  row_ptr : Array[Int]
-  col_idx : Array[Int]
+  row_ptr : Array[Int32]
+  col_idx : Array[Int32]
   vals : Array[Double]
   diag : Array[Double]
   inv_diag : Array[Double]
-} derive(Debug)
+}
 
 ///|
 /// Construct an SSOR preconditioner for square matrix `a` with relaxation
 /// parameter `omega` in `(0.0, 2.0)` (default `1.0`, symmetric Gauss-Seidel).
 pub fn SsorPrecond::new(
   a : @csr.Csr[Double],
-  omega? : Double = 1.0,
+  omega~ : Double = 1.0,
 ) -> SsorPrecond raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())

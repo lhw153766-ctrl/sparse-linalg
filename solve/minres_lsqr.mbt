@@ -23,9 +23,9 @@ fn frobenius_norm(a : @csr.Csr[Double]) -> Double {
 pub fn minres(
   a : @csr.Csr[Double],
   b : Array[Double],
-  options? : SolverOptions = SolverOptions::defaults(),
-  precond? : Precond = Precond::Identity,
-  initial? : Array[Double]? = None,
+  options~ : SolverOptions = SolverOptions::defaults(),
+  precond~ : Precond = Precond::Identity,
+  initial~ : Array[Double]? = None,
 ) -> SolveResult raise @err.SparseError {
   check_system(a, b)
   check_solver_options(options)
@@ -267,9 +267,9 @@ pub fn minres(
 pub fn lsqr(
   a : @csr.Csr[Double],
   b : Array[Double],
-  options? : SolverOptions = SolverOptions::defaults(),
-  damp? : Double = 0.0,
-  initial? : Array[Double]? = None,
+  options~ : SolverOptions = SolverOptions::defaults(),
+  damp~ : Double = 0.0,
+  initial~ : Array[Double]? = None,
 ) -> SolveResult raise @err.SparseError {
   let m = a.nrows()
   let n = a.ncols()

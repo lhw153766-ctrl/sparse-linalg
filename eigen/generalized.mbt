@@ -38,8 +38,8 @@ fn linear_comb_csr(
   let mrp = m.row_ptr()
   let mci = m.col_idx()
   let mva = m.vals()
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array(capacity=ava.length() + mva.length())
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array(capacity=ava.length() + mva.length())
   let va : Array[Double] = Array(capacity=ava.length() + mva.length())
   for i = 0; i < n; i = i + 1 {
     let mut pa = arp[i]
@@ -93,8 +93,8 @@ fn linear_comb_csr(
 fn check_gen_args(
   a : @csr.Csr[Double],
   m : @csr.Csr[Double],
-  k : Int,
-  max_iter : Int,
+  k : Int32,
+  max_iter : Int32,
   tol : Double,
   ctx : String,
 ) -> Unit raise @err.SparseError {
@@ -147,11 +147,11 @@ fn check_gen_args(
 pub fn lanczos_generalized(
   a : @csr.Csr[Double],
   m : @csr.Csr[Double],
-  k : Int,
-  which? : WhichEigen = WhichEigen::SmallestAlgebraic,
-  max_iter? : Int = 300,
-  tol? : Double = 1.0e-10,
-  seed? : Int = 42,
+  k : Int32,
+  which~ : WhichEigen = WhichEigen::SmallestAlgebraic,
+  max_iter~ : Int32 = 300,
+  tol~ : Double = 1.0e-10,
+  seed~ : Int32 = 42,
 ) -> EigenResult raise @err.SparseError {
   check_gen_args(a, m, k, max_iter, tol, "lanczos_generalized")
   let ma = eigen_max_abs_vals(a.vals())
@@ -228,7 +228,7 @@ fn reorthogonalize_m(
   w : Array[Double],
   basis : Array[Array[Double]],
   m_basis : Array[Array[Double]],
-  count : Int,
+  count : Int32,
 ) -> Unit raise @err.SparseError {
   let n = w.length()
   for _pass = 0; _pass < 2; _pass = _pass + 1 {
@@ -251,10 +251,10 @@ pub fn lanczos_generalized_shift_invert(
   a : @csr.Csr[Double],
   m : @csr.Csr[Double],
   sigma : Double,
-  k : Int,
-  max_iter? : Int = 300,
-  tol? : Double = 1.0e-10,
-  seed? : Int = 42,
+  k : Int32,
+  max_iter~ : Int32 = 300,
+  tol~ : Double = 1.0e-10,
+  seed~ : Int32 = 42,
 ) -> EigenResult raise @err.SparseError {
   check_gen_args(a, m, k, max_iter, tol, "lanczos_generalized_shift_invert")
   if !@solve.is_finite_val(sigma) {
@@ -288,7 +288,7 @@ pub fn lanczos_generalized_shift_invert(
   let betas : Array[Double] = Array(capacity=m_cap)
   // Helper: sample a fresh M-unit vector orthogonal to existing basis.
   let make_m_unit = fn(
-    count : Int,
+    count : Int32,
   ) -> (Array[Double], Array[Double]) raise @err.SparseError {
     for _attempt = 0; _attempt < 8; _attempt = _attempt + 1 {
       let v : Array[Double] = Array::makei(n, _ => rng.uniform_sym())

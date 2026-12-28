@@ -15,11 +15,11 @@
 ///|
 /// Degree of every vertex: the number of stored entries in each row, with the
 /// diagonal excluded.
-pub fn degree(a : @csr.Csr[Double]) -> Array[Int] {
+pub fn degree(a : @csr.Csr[Double]) -> Array[Int32] {
   let n = a.nrows()
   let rp = a.row_ptr()
   let ci = a.col_idx()
-  let out : Array[Int] = Array::make(n, 0)
+  let out : Array[Int32] = Array::make(n, 0)
   for i = 0; i < n; i = i + 1 {
     let mut d = 0
     for k = rp[i]; k < rp[i + 1]; k = k + 1 {
@@ -59,8 +59,8 @@ pub fn weighted_degree(a : @csr.Csr[Double]) -> Array[Double] {
 /// Each edge is added in both directions. Repeated edges are summed by the
 /// coordinate assembly, so a multigraph produces weights rather than an error.
 pub fn adjacency_from_edges(
-  n : Int,
-  edges : Array[(Int, Int)],
+  n : Int32,
+  edges : Array[(Int32, Int32)],
 ) -> @csr.Csr[Double] raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for e in edges {
@@ -76,8 +76,8 @@ pub fn adjacency_from_edges(
 ///|
 /// Build a symmetric weighted adjacency matrix from an edge list with weights.
 pub fn weighted_adjacency_from_edges(
-  n : Int,
-  edges : Array[(Int, Int, Double)],
+  n : Int32,
+  edges : Array[(Int32, Int32, Double)],
 ) -> @csr.Csr[Double] raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for e in edges {
@@ -115,8 +115,8 @@ pub fn laplacian(
   let rp = a.row_ptr()
   let ci = a.col_idx()
   let va = a.vals()
-  let row_ptr : Array[Int] = Array(capacity=n + 1)
-  let col_idx : Array[Int] = Array(capacity=a.nnz())
+  let row_ptr : Array[Int32] = Array(capacity=n + 1)
+  let col_idx : Array[Int32] = Array(capacity=a.nnz())
   let vals : Array[Double] = Array(capacity=a.nnz())
   row_ptr.push(0)
   for i = 0; i < n; i = i + 1 {
@@ -163,7 +163,7 @@ pub fn laplacian(
 /// Set `isolated_zero = false` to assign 1 to all diagonals.
 pub fn normalized_laplacian(
   a : @csr.Csr[Double],
-  isolated_zero? : Bool = true,
+  isolated_zero~ : Bool = true,
 ) -> @csr.Csr[Double] raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -202,8 +202,8 @@ pub fn normalized_laplacian(
   }
   let rp = a.row_ptr()
   let ci = a.col_idx()
-  let row_ptr : Array[Int] = Array(capacity=n + 1)
-  let col_idx : Array[Int] = Array(capacity=a.nnz() + n)
+  let row_ptr : Array[Int32] = Array(capacity=n + 1)
+  let col_idx : Array[Int32] = Array(capacity=a.nnz() + n)
   let vals : Array[Double] = Array(capacity=a.nnz() + n)
   row_ptr.push(0)
   for i = 0; i < n; i = i + 1 {
@@ -247,9 +247,9 @@ pub fn normalized_laplacian(
 ///
 /// Labels are assigned in the order components are discovered, starting at 0.
 /// Only edges with strictly positive weight connect vertices.
-pub fn connected_components(a : @csr.Csr[Double]) -> Array[Int] {
+pub fn connected_components(a : @csr.Csr[Double]) -> Array[Int32] {
   let n = a.nrows()
-  let labels : Array[Int] = Array::make(n, -1)
+  let labels : Array[Int32] = Array::make(n, -1)
   let rp = a.row_ptr()
   let ci = a.col_idx()
   let va = a.vals()
@@ -261,7 +261,7 @@ pub fn connected_components(a : @csr.Csr[Double]) -> Array[Int] {
     // Breadth-first from an unvisited vertex, which is all it takes: every
     // vertex reachable from `start` gets the same label.
     labels[start] = component
-    let queue : Array[Int] = Array(capacity=n)
+    let queue : Array[Int32] = Array(capacity=n)
     queue.push(start)
     let mut head = 0
     while head < queue.length() {
@@ -282,7 +282,7 @@ pub fn connected_components(a : @csr.Csr[Double]) -> Array[Int] {
 
 ///|
 /// Number of connected components.
-pub fn component_count(a : @csr.Csr[Double]) -> Int {
+pub fn component_count(a : @csr.Csr[Double]) -> Int32 {
   let labels = connected_components(a)
   let mut best = -1
   for l in labels {
@@ -312,9 +312,9 @@ pub fn is_connected(a : @csr.Csr[Double]) -> Bool {
 /// quantities.
 pub fn page_rank(
   a : @csr.Csr[Double],
-  damping? : Double = 0.85,
-  tol? : Double = 1.0e-12,
-  max_iter? : Int = 200,
+  damping~ : Double = 0.85,
+  tol~ : Double = 1.0e-12,
+  max_iter~ : Int32 = 200,
 ) -> Array[Double] raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -469,8 +469,8 @@ pub fn page_rank(
 pub fn jacobi_sweeps(
   a : @csr.Csr[Double],
   b : Array[Double],
-  omega? : Double = 2.0 / 3.0,
-  sweeps? : Int = 100,
+  omega~ : Double = 2.0 / 3.0,
+  sweeps~ : Int32 = 100,
 ) -> Array[Double] raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())

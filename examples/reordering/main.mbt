@@ -26,7 +26,7 @@
 
 ///|
 /// The grid is `SIDE x SIDE`.
-const SIDE : Int = 60
+const SIDE : Int32 = 60
 
 ///|
 fn main raise @err.SparseError {
@@ -61,7 +61,7 @@ fn report(label : String, a : @csr.Csr[Double]) -> Unit raise @err.SparseError {
 
 ///|
 /// The 5-point stencil Laplacian on a `k x k` grid.
-fn grid_laplacian(k : Int) -> @csr.Csr[Double] raise @err.SparseError {
+fn grid_laplacian(k : Int32) -> @csr.Csr[Double] raise @err.SparseError {
   let n = k * k
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for r = 0; r < k; r = r + 1 {
@@ -88,8 +88,8 @@ fn grid_laplacian(k : Int) -> @csr.Csr[Double] raise @err.SparseError {
 ///|
 /// A deterministic Fisher-Yates shuffle, so the example prints the same numbers
 /// on every run and on every backend.
-fn scramble_permutation(n : Int) -> Array[Int] {
-  let perm : Array[Int] = Array::make(n, 0)
+fn scramble_permutation(n : Int32) -> Array[Int32] {
+  let perm : Array[Int32] = Array::make(n, 0)
   for i = 0; i < n; i = i + 1 {
     perm[i] = i
   }

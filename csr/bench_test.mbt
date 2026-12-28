@@ -15,9 +15,9 @@
 // dimension check being wrapped is `O(1)` and does not affect what is measured.
 
 ///|
-fn stencil_matrix(n : Int) -> @csr.Csr[Double] {
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array::make(3 * n - 2, 0)
+fn stencil_matrix(n : Int32) -> @csr.Csr[Double] {
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array::make(3 * n - 2, 0)
   let va : Array[Double] = Array::make(3 * n - 2, 0.0)
   let mut k = 0
   for i = 0; i < n; i = i + 1 {

@@ -12,15 +12,15 @@
 // than itself.
 
 ///|
-fn bench_grid(k : Int) -> @csr.Csr[Double] {
+fn bench_grid(k : Int32) -> @csr.Csr[Double] {
   let n = k * k
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array(capacity=5 * n)
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array(capacity=5 * n)
   let va : Array[Double] = Array(capacity=5 * n)
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
       let v = r * k + c
-      let cols : Array[Int] = [v]
+      let cols : Array[Int32] = [v]
       if r > 0 {
         cols.push(v - k)
       }

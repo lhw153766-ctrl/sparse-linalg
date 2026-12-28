@@ -18,11 +18,11 @@
 /// Build deduplicated undirected adjacency lists of `A + A^T` without diagonal.
 fn symmetrized_adjacency(
   a : @csr.Csr[Double],
-) -> Array[Array[Int]] raise @err.SparseError {
+) -> Array[Array[Int32]] raise @err.SparseError {
   let n = a.nrows()
   let rp = a.row_ptr()
   let ci = a.col_idx()
-  let deg : Array[Int] = Array::make(n, 0)
+  let deg : Array[Int32] = Array::make(n, 0)
   // First pass: count upper/lower incidences (allowing temporary duplicates).
   for i = 0; i < n; i = i + 1 {
     for k = rp[i]; k < rp[i + 1]; k = k + 1 {
@@ -38,7 +38,7 @@ fn symmetrized_adjacency(
     total_edges = total_edges + deg[i].to_int64()
   }
   @err.check_workspace_capacity(total_edges + 12L * n.to_int64())
-  let adj : Array[Array[Int]] = Array::makei(n, i => Array(capacity=deg[i]))
+  let adj : Array[Array[Int32]] = Array::makei(n, i => Array(capacity=deg[i]))
   for i = 0; i < n; i = i + 1 {
     for k = rp[i]; k < rp[i + 1]; k = k + 1 {
       let j = ci[k]
@@ -69,11 +69,11 @@ fn symmetrized_adjacency(
 ///|
 /// Push variable `v` into degree bucket `d`, updating `min_deg`.
 fn bucket_push(
-  head : Array[Int],
-  next : Array[Int],
-  prev : Array[Int],
-  v : Int,
-  d : Int,
+  head : Array[Int32],
+  next : Array[Int32],
+  prev : Array[Int32],
+  v : Int32,
+  d : Int32,
 ) -> Unit {
   let h = head[d]
   next[v] = h
@@ -87,11 +87,11 @@ fn bucket_push(
 ///|
 /// Remove variable `v` from degree bucket `d` in O(1).
 fn bucket_remove(
-  head : Array[Int],
-  next : Array[Int],
-  prev : Array[Int],
-  v : Int,
-  d : Int,
+  head : Array[Int32],
+  next : Array[Int32],
+  prev : Array[Int32],
+  v : Int32,
+  d : Int32,
 ) -> Unit {
   let p = prev[v]
   let nx = next[v]
@@ -118,7 +118,7 @@ fn bucket_remove(
 /// `reverse_cuthill_mckee` and `permute`.
 pub fn approximate_minimum_degree(
   a : @csr.Csr[Double],
-) -> Array[Int] raise @err.SparseError {
+) -> Array[Int32] raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
   }
@@ -132,17 +132,17 @@ pub fn approximate_minimum_degree(
   }
   // Adjacency lists for active variable-variable edges and variable-element edges.
   let adj_v = symmetrized_adjacency(a)
-  let adj_e : Array[Array[Int]] = Array::makei(n, _ => [])
+  let adj_e : Array[Array[Int32]] = Array::makei(n, _ => [])
   // Element member lists (only populated for eliminated nodes acting as elements).
-  let elem_members : Array[Array[Int]] = Array::makei(n, _ => [])
-  let elem_size : Array[Int] = Array::make(n, 0)
+  let elem_members : Array[Array[Int32]] = Array::makei(n, _ => [])
+  let elem_size : Array[Int32] = Array::make(n, 0)
   let alive : Array[Bool] = Array::make(n, true)
   let absorbed : Array[Bool] = Array::make(n, false)
   // Degree buckets 0..n-1 with intrusive doubly linked lists.
-  let deg : Array[Int] = Array::make(n, 0)
-  let head : Array[Int] = Array::make(n, -1)
-  let next : Array[Int] = Array::make(n, -1)
-  let prev : Array[Int] = Array::make(n, -1)
+  let deg : Array[Int32] = Array::make(n, 0)
+  let head : Array[Int32] = Array::make(n, -1)
+  let next : Array[Int32] = Array::make(n, -1)
+  let prev : Array[Int32] = Array::make(n, -1)
   let mut min_deg = n - 1
   for i = 0; i < n; i = i + 1 {
     let d = adj_v[i].length()
@@ -153,10 +153,10 @@ pub fn approximate_minimum_degree(
     bucket_push(head, next, prev, i, d)
   }
   // Reusable scratch arrays stamped per elimination round.
-  let mark : Array[Int] = Array::make(n, 0)
-  let w : Array[Int] = Array::make(n, 0)
-  let w_stamp : Array[Int] = Array::make(n, 0)
-  let order : Array[Int] = Array(capacity=n)
+  let mark : Array[Int32] = Array::make(n, 0)
+  let w : Array[Int32] = Array::make(n, 0)
+  let w_stamp : Array[Int32] = Array::make(n, 0)
+  let order : Array[Int32] = Array(capacity=n)
   let mut round = 0
   for step = 0; step < n; step = step + 1 {
     while min_deg < n && head[min_deg] < 0 {
@@ -173,7 +173,7 @@ pub fn approximate_minimum_degree(
     round = round + 1
     // Step 1: Collect the new element clique `members` = reach of `p` across
     // direct variable neighbours and active elements containing `p`.
-    let members : Array[Int] = []
+    let members : Array[Int32] = []
     mark[p] = round
     for v in adj_v[p] {
       if alive[v] && mark[v] != round {
@@ -206,9 +206,9 @@ pub fn approximate_minimum_degree(
     // Step 2: Compute external weights w[e] = |e \ members| for every active
     // element `e` adjacent to any variable in `members`. Also prune absorbed
     // elements and detect elements fully contained in `members` (w[e] == 0).
-    let touched_elems : Array[Int] = []
+    let touched_elems : Array[Int32] = []
     for i in members {
-      let kept_e : Array[Int] = Array(capacity=adj_e[i].length() + 1)
+      let kept_e : Array[Int32] = Array(capacity=adj_e[i].length() + 1)
       for e in adj_e[i] {
         if !absorbed[e] {
           if w_stamp[e] != round {
@@ -236,7 +236,7 @@ pub fn approximate_minimum_degree(
     // and compute the approximate external degree bound.
     let max_possible = remaining - 1
     for i in members {
-      let kept_v : Array[Int] = Array(capacity=adj_v[i].length())
+      let kept_v : Array[Int32] = Array(capacity=adj_v[i].length())
       for v in adj_v[i] {
         // If `v` is in `members`, element `p` now represents the edge (i, v).
         if alive[v] && mark[v] != round {
@@ -245,7 +245,7 @@ pub fn approximate_minimum_degree(
       }
       adj_v[i] = kept_v
       // Prune elements just absorbed in Step 2, sum external weights.
-      let final_e : Array[Int] = Array(capacity=adj_e[i].length() + 1)
+      let final_e : Array[Int32] = Array(capacity=adj_e[i].length() + 1)
       let mut ext_deg = kept_v.length() + (p_size - 1)
       for e in adj_e[i] {
         if !absorbed[e] {
@@ -273,7 +273,7 @@ pub fn approximate_minimum_degree(
       }
     }
   }
-  let perm : Array[Int] = Array::make(n, 0)
+  let perm : Array[Int32] = Array::make(n, 0)
   for pos = 0; pos < n; pos = pos + 1 {
     perm[order[pos]] = pos
   }
@@ -286,7 +286,7 @@ pub fn approximate_minimum_degree(
 /// (`perm[old] = new`).
 pub fn reorder_amd(
   a : @csr.Csr[Double],
-) -> (@csr.Csr[Double], Array[Int]) raise @err.SparseError {
+) -> (@csr.Csr[Double], Array[Int32]) raise @err.SparseError {
   let perm = approximate_minimum_degree(a)
   (permute(a, perm), perm)
 }
@@ -296,7 +296,7 @@ pub fn reorder_amd(
 /// so `y[perm[i]] = x[i]`.
 pub fn permute_vec(
   x : Array[Double],
-  perm : Array[Int],
+  perm : Array[Int32],
 ) -> Array[Double] raise @err.SparseError {
   let n = x.length()
   if !is_permutation(perm, n) {
@@ -316,7 +316,7 @@ pub fn permute_vec(
 /// so `x[i] = y[perm[i]]`.
 pub fn unpermute_vec(
   y : Array[Double],
-  perm : Array[Int],
+  perm : Array[Int32],
 ) -> Array[Double] raise @err.SparseError {
   let n = y.length()
   if !is_permutation(perm, n) {

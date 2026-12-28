@@ -28,9 +28,10 @@
 /// Multiplying an adjacency matrix by itself over this semiring answers "is
 /// there a walk of length exactly two", and summing successive powers answers
 /// reachability.
+#derive(Debug, Eq)
 pub(all) struct BoolSemiring {
   v : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 /// Wrap a `Bool`.
@@ -82,9 +83,10 @@ pub impl Default for BoolSemiring with fn default() -> BoolSemiring {
 ///   NaN is not an element of a mathematical tropical semiring.
 /// - Negative infinity `-Infinity` satisfies `-Infinity * 1 = -Infinity`, while
 ///   `+Infinity * -Infinity = +Infinity` due to zero absorption.
+#derive(Debug, Eq)
 pub struct MinPlus {
   v : Double
-} derive(Debug, Eq)
+}
 
 ///|
 /// Wrap a distance. Use `MinPlus::infinity()` for "no path".

@@ -11,13 +11,14 @@
 ///
 /// `tol` is relative to `||b||`, so it is scale-free: solving a system whose
 /// right-hand side is a million times larger does not need a looser tolerance.
+#derive(Debug, Eq)
 pub(all) struct SolverOptions {
   /// Target relative residual, `||b - A x|| / ||b||`.
   tol : Double
   /// Iteration budget. The solver stops and reports `converged: false` when it
   /// is used up.
-  max_iter : Int
-} derive(Debug, Eq)
+  max_iter : Int32
+}
 
 ///|
 /// A tolerance and iteration budget that are sensible for double precision on
@@ -30,7 +31,7 @@ pub fn SolverOptions::defaults() -> SolverOptions {
 /// Build options explicitly.
 pub fn SolverOptions::new(
   tol : Double,
-  max_iter : Int,
+  max_iter : Int32,
 ) -> SolverOptions raise @err.SparseError {
   if !(tol > 0.0) || !is_finite_val(tol) {
     raise @err.SparseError::DimensionMismatch(
@@ -73,16 +74,17 @@ pub fn check_solver_options(
 /// whether the answer met the tolerance, not just how long the solver ran. A
 /// result with `converged: false` still holds the best iterate reached, which
 /// is often good enough to inspect or to restart from.
+#derive(Debug, Eq)
 pub(all) struct SolveResult {
   /// The solution (or the best iterate when the budget ran out).
   x : Array[Double]
   /// Iterations actually performed.
-  iterations : Int
+  iterations : Int32
   /// Final relative residual, `||b - A x|| / ||b||`.
   residual : Double
   /// Whether `residual <= tol`.
   converged : Bool
-} derive(Debug, Eq)
+}
 
 ///|
 /// Dot product of two dense vectors.
@@ -304,7 +306,7 @@ pub fn relative_residual(
   let ci = a.col_idx()
   let n = a.nrows()
   let mantissas : Array[Double] = Array::make(n, 0.0)
-  let exponents : Array[Int] = Array::make(n, 0)
+  let exponents : Array[Int32] = Array::make(n, 0)
   let mut residual_exp = -10000
   let mut rhs_exp = -10000
   for i = 0; i < n; i = i + 1 {
@@ -410,7 +412,7 @@ fn compensated_add(a : Double, b : Double) -> (Double, Double) {
 
 ///|
 // floor(log2(abs(v))) for a finite, nonzero Double, including subnormals.
-fn binary_exponent(v : Double) -> Int {
+fn binary_exponent(v : Double) -> Int32 {
   let bits = Double::abs(v).reinterpret_as_uint64()
   let e = ((bits >> 52) & 2047UL).to_int()
   if e == 0 {
@@ -422,7 +424,7 @@ fn binary_exponent(v : Double) -> Int {
 }
 
 ///|
-fn check_residual_scale(exponent : Int) -> Unit raise @err.SparseError {
+fn check_residual_scale(exponent : Int32) -> Unit raise @err.SparseError {
   if exponent < -970 {
     raise @err.SparseError::UnsupportedMatrix(
       "relative_residual: row dynamic range exceeds supported precision",

@@ -8,6 +8,7 @@
 
 ///|
 /// Selection mode for nonsymmetric eigenvalues.
+#derive(Debug, Eq)
 pub(all) enum WhichNonsym {
   /// Largest eigenvalues by modulus `|lambda|`.
   LargestMagnitude
@@ -15,14 +16,15 @@ pub(all) enum WhichNonsym {
   LargestReal
   /// Smallest eigenvalues by real part `Re(lambda)`.
   SmallestReal
-} derive(Debug, Eq)
+}
 
 ///|
 /// A complex eigenvalue `re + im * i`.
+#derive(Debug)
 pub(all) struct ComplexEigen {
   re : Double
   im : Double
-} derive(Debug)
+}
 
 ///|
 /// Modulus `|re + im * i|`.
@@ -32,6 +34,7 @@ pub fn ComplexEigen::abs(self : ComplexEigen) -> Double {
 
 ///|
 /// Result of a nonsymmetric Arnoldi eigenvalue computation.
+#derive(Debug)
 pub(all) struct NonsymEigenResult {
   /// Computed eigenvalues ordered according to `which`.
   values : Array[ComplexEigen]
@@ -42,10 +45,10 @@ pub(all) struct NonsymEigenResult {
   /// True residual norms `||A v - lambda v||_2`.
   residuals : Array[Double]
   /// Number of returned eigenpairs meeting `tol`.
-  converged : Int
+  converged : Int32
   /// Total Arnoldi matrix-vector products performed.
-  iterations : Int
-} derive(Debug)
+  iterations : Int32
+}
 
 ///|
 /// Compute the real Schur decomposition `H_orig * Z = Z * T` of an `n_in x n_in`
@@ -56,7 +59,7 @@ pub(all) struct NonsymEigenResult {
 /// and `Z` is orthogonal.
 fn hessenberg_schur(
   h_in : Array[Double],
-  n_in : Int,
+  n_in : Int32,
 ) -> (Array[Double], Array[Double], Array[Double], Array[Double]) raise @err.SparseError {
   if n_in == 0 {
     return ([], [], [], [])
@@ -349,10 +352,10 @@ fn csolve2x2(
 /// either a 1x1 real block or the first/second row of a 2x2 complex block).
 fn schur_eigenvector(
   t : Array[Double],
-  m : Int,
+  m : Int32,
   wr : Array[Double],
   wi : Array[Double],
-  idx : Int,
+  idx : Int32,
 ) -> (Array[Double], Array[Double]) {
   let lam_r = wr[idx]
   let lam_i = wi[idx]
@@ -456,8 +459,8 @@ fn select_nonsym_order(
   wr : Array[Double],
   wi : Array[Double],
   which : WhichNonsym,
-) -> Array[Int] {
-  let idx : Array[Int] = Array::makei(wr.length(), i => i)
+) -> Array[Int32] {
+  let idx : Array[Int32] = Array::makei(wr.length(), i => i)
   match which {
     LargestMagnitude =>
       idx.sort_by((i, j) => {
@@ -494,12 +497,12 @@ fn complex_residual(
 /// via full-reorthogonalized Arnoldi (with optional explicit restarts).
 pub fn arnoldi_eigen(
   a : @csr.Csr[Double],
-  k : Int,
-  which? : WhichNonsym = WhichNonsym::LargestMagnitude,
-  krylov_dim? : Int = 0,
-  max_restarts? : Int = 10,
-  tol? : Double = 1.0e-10,
-  seed? : Int = 42,
+  k : Int32,
+  which~ : WhichNonsym = WhichNonsym::LargestMagnitude,
+  krylov_dim~ : Int32 = 0,
+  max_restarts~ : Int32 = 10,
+  tol~ : Double = 1.0e-10,
+  seed~ : Int32 = 42,
 ) -> NonsymEigenResult raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())

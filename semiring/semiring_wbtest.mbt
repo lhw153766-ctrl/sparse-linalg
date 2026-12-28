@@ -7,8 +7,8 @@
 
 ///|
 fn from_edges(
-  n : Int,
-  edges : Array[(Int, Int, Double)],
+  n : Int32,
+  edges : Array[(Int32, Int32, Double)],
 ) -> @csr.Csr[MinPlus] raise @err.SparseError {
   let coo : @coo.Coo[MinPlus] = @coo.Coo::empty(n, n)
   for e in edges {
@@ -20,8 +20,8 @@ fn from_edges(
 
 ///|
 fn bool_from_edges(
-  n : Int,
-  edges : Array[(Int, Int)],
+  n : Int32,
+  edges : Array[(Int32, Int32)],
 ) -> @csr.Csr[BoolSemiring] raise @err.SparseError {
   let coo : @coo.Coo[BoolSemiring] = @coo.Coo::empty(n, n)
   for e in edges {

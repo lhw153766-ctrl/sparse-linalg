@@ -6,7 +6,7 @@
 /// of the symmetric pattern of `a` (including the diagonal), without factoring
 /// numerically. Used here to measure fill-in without introducing a dependency
 /// cycle between `reorder` and `solve`.
-fn symbolic_chol_nnz(a : @csr.Csr[Double]) -> Int {
+fn symbolic_chol_nnz(a : @csr.Csr[Double]) -> Int32 {
   let n = a.nrows()
   if n == 0 {
     return 0
@@ -14,7 +14,7 @@ fn symbolic_chol_nnz(a : @csr.Csr[Double]) -> Int {
   let rp = a.row_ptr()
   let ci = a.col_idx()
   // Build undirected adjacency sets above diagonal (row -> set of cols > row).
-  let upper : Array[Array[Int]] = Array::makei(n, _ => [])
+  let upper : Array[Array[Int32]] = Array::makei(n, _ => [])
   for i = 0; i < n; i = i + 1 {
     for k = rp[i]; k < rp[i + 1]; k = k + 1 {
       let j = ci[k]
@@ -32,7 +32,7 @@ fn symbolic_chol_nnz(a : @csr.Csr[Double]) -> Int {
       continue
     }
     row.sort()
-    let uniq : Array[Int] = [row[0]]
+    let uniq : Array[Int32] = [row[0]]
     for k = 1; k < row.length(); k = k + 1 {
       if row[k] != uniq[uniq.length() - 1] {
         uniq.push(row[k])
@@ -49,7 +49,7 @@ fn symbolic_chol_nnz(a : @csr.Csr[Double]) -> Int {
 }
 
 ///|
-fn arrow_matrix(n : Int) -> @csr.Csr[Double] raise @err.SparseError {
+fn arrow_matrix(n : Int32) -> @csr.Csr[Double] raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for i = 0; i < n; i = i + 1 {
     coo.push(i, i, (n + 2).to_double())
@@ -112,7 +112,7 @@ test "amd handles disconnected and asymmetric patterns" {
 test "amd reduces Cholesky fill-in on 12x12 grid Laplacian" {
   let k = 12
   let n = k * k
-  let edges : Array[(Int, Int)] = []
+  let edges : Array[(Int32, Int32)] = []
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
       let v = r * k + c

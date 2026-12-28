@@ -11,28 +11,33 @@
 
 ///|
 /// One `(row, col, value)` triple.
+#derive(Debug, Eq)
 pub(all) struct Triplet[F] {
-  row : Int
-  col : Int
+  row : Int32
+  col : Int32
   val : F
-} derive(Debug, Eq)
+}
 
 ///|
 /// A matrix held as a list of coordinate triples.
 ///
 /// The arrays are kept in insertion order. Duplicate coordinates are allowed
 /// and are summed when converting to CSR or CSC.
+#derive(Debug)
 pub struct Coo[F] {
-  nrows : Int
-  ncols : Int
-  rows : Array[Int]
-  cols : Array[Int]
+  nrows : Int32
+  ncols : Int32
+  rows : Array[Int32]
+  cols : Array[Int32]
   vals : Array[F]
-} derive(Debug)
+}
 
 ///|
 /// An empty COO matrix with the given shape.
-pub fn[F] Coo::empty(nrows : Int, ncols : Int) -> Coo[F] raise @err.SparseError {
+pub fn[F] Coo::empty(
+  nrows : Int32,
+  ncols : Int32,
+) -> Coo[F] raise @err.SparseError {
   if nrows < 0 || ncols < 0 {
     raise @err.SparseError::DimensionMismatch(
       "Coo::empty: negative shape " +
@@ -58,10 +63,10 @@ pub fn[F] Coo::empty(nrows : Int, ncols : Int) -> Coo[F] raise @err.SparseError 
 ///|
 /// Build from three parallel arrays, checking lengths and bounds.
 pub fn[F] Coo::new(
-  nrows : Int,
-  ncols : Int,
-  rows : Array[Int],
-  cols : Array[Int],
+  nrows : Int32,
+  ncols : Int32,
+  rows : Array[Int32],
+  cols : Array[Int32],
   vals : Array[F],
 ) -> Coo[F] raise @err.SparseError {
   if nrows < 0 || ncols < 0 {
@@ -108,14 +113,14 @@ pub fn[F] Coo::new(
 ///|
 /// Build from a list of triplets, checking bounds.
 pub fn[F] Coo::from_triplets(
-  nrows : Int,
-  ncols : Int,
+  nrows : Int32,
+  ncols : Int32,
   triplets : Array[Triplet[F]],
 ) -> Coo[F] raise @err.SparseError {
   @err.check_sparse_shape(nrows, ncols)
   let _ = @err.check_sparse_nnz(triplets.length().to_int64())
-  let rows : Array[Int] = Array(capacity=triplets.length())
-  let cols : Array[Int] = Array(capacity=triplets.length())
+  let rows : Array[Int32] = Array(capacity=triplets.length())
+  let cols : Array[Int32] = Array(capacity=triplets.length())
   let vals : Array[F] = Array(capacity=triplets.length())
   for t in triplets {
     rows.push(t.row)
@@ -129,8 +134,8 @@ pub fn[F] Coo::from_triplets(
 /// Append one entry, checking that it lies inside the shape.
 pub fn[F] Coo::push(
   self : Coo[F],
-  row : Int,
-  col : Int,
+  row : Int32,
+  col : Int32,
   val : F,
 ) -> Unit raise @err.SparseError {
   if row < 0 || row >= self.nrows || col < 0 || col >= self.ncols {
@@ -144,19 +149,19 @@ pub fn[F] Coo::push(
 
 ///|
 /// Number of rows.
-pub fn[F] Coo::nrows(self : Coo[F]) -> Int {
+pub fn[F] Coo::nrows(self : Coo[F]) -> Int32 {
   self.nrows
 }
 
 ///|
 /// Number of columns.
-pub fn[F] Coo::ncols(self : Coo[F]) -> Int {
+pub fn[F] Coo::ncols(self : Coo[F]) -> Int32 {
   self.ncols
 }
 
 ///|
 /// Number of stored triples, counting duplicates separately.
-pub fn[F] Coo::nnz(self : Coo[F]) -> Int {
+pub fn[F] Coo::nnz(self : Coo[F]) -> Int32 {
   self.vals.length()
 }
 
@@ -169,14 +174,14 @@ pub fn[F] Coo::shape(self : Coo[F]) -> @err.Shape {
 ///|
 /// Direct access to the underlying row indices array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn[F] Coo::rows(self : Coo[F]) -> Array[Int] {
+pub fn[F] Coo::rows(self : Coo[F]) -> Array[Int32] {
   self.rows
 }
 
 ///|
 /// Direct access to the underlying column indices array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn[F] Coo::cols(self : Coo[F]) -> Array[Int] {
+pub fn[F] Coo::cols(self : Coo[F]) -> Array[Int32] {
   self.cols
 }
 
@@ -232,8 +237,8 @@ pub fn[F] Coo::transpose(self : Coo[F]) -> Coo[F] {
 /// for repeated lookups.
 pub fn[F : Add + Default] Coo::get(
   self : Coo[F],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
 ) -> F? raise @err.SparseError {
   self.shape().check_index(i, j)
   let mut found = false
@@ -256,7 +261,7 @@ pub fn[F : Add + Default] Coo::get(
 
 ///|
 priv struct Slot[F] {
-  idx : Int
+  idx : Int32
   val : F
 }
 
@@ -269,7 +274,7 @@ priv struct Slot[F] {
 pub fn[F : Add] Coo::to_csr(self : Coo[F]) -> @csr.Csr[F] {
   let nnz = self.vals.length()
   // 1. count entries per row
-  let row_ptr : Array[Int] = Array::make(self.nrows + 1, 0)
+  let row_ptr : Array[Int32] = Array::make(self.nrows + 1, 0)
   for k = 0; k < nnz; k = k + 1 {
     row_ptr[self.rows[k] + 1] = row_ptr[self.rows[k] + 1] + 1
   }
@@ -286,9 +291,9 @@ pub fn[F : Add] Coo::to_csr(self : Coo[F]) -> @csr.Csr[F] {
     buckets[self.rows[k]].push({ idx: self.cols[k], val: self.vals[k], })
   }
   // 4. sort each row by column and merge equal columns
-  let col_idx : Array[Int] = Array(capacity=nnz)
+  let col_idx : Array[Int32] = Array(capacity=nnz)
   let vals : Array[F] = Array(capacity=nnz)
-  let merged_ptr : Array[Int] = Array::make(self.nrows + 1, 0)
+  let merged_ptr : Array[Int32] = Array::make(self.nrows + 1, 0)
   for i = 0; i < self.nrows; i = i + 1 {
     let row = buckets[i]
     row.sort_by((a, b) => a.idx.compare(b.idx))
@@ -348,7 +353,7 @@ pub fn[F] Coo::has_duplicates(self : Coo[F]) -> Bool {
 
 ///|
 /// Number of coordinates that appear more than once.
-pub fn[F] Coo::duplicate_count(self : Coo[F]) -> Int {
+pub fn[F] Coo::duplicate_count(self : Coo[F]) -> Int32 {
   let seen : Array[Int64] = Array(capacity=self.vals.length())
   let ncols64 = self.ncols.to_int64()
   for k = 0; k < self.vals.length(); k = k + 1 {
@@ -376,8 +381,8 @@ pub fn[F] Coo::from_csr(a : @csr.Csr[F]) -> Coo[F] {
   let row_ptr = a.row_ptr()
   let col_idx = a.col_idx()
   let vals = a.vals()
-  let rows : Array[Int] = Array(capacity=nnz)
-  let cols : Array[Int] = Array(capacity=nnz)
+  let rows : Array[Int32] = Array(capacity=nnz)
+  let cols : Array[Int32] = Array(capacity=nnz)
   let out_vals : Array[F] = Array(capacity=nnz)
   for i = 0; i < nrows; i = i + 1 {
     for k = row_ptr[i]; k < row_ptr[i + 1]; k = k + 1 {

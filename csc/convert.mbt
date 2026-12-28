@@ -25,7 +25,7 @@ pub fn[F] Csc::from_csr(a : @csr.Csr[F]) -> Csc[F] {
     return Csc::new_unchecked(nrows, ncols, Array::make(ncols + 1, 0), [], [])
   }
   // count entries per column
-  let col_ptr : Array[Int] = Array::make(ncols + 1, 0)
+  let col_ptr : Array[Int32] = Array::make(ncols + 1, 0)
   for k = 0; k < nnz; k = k + 1 {
     col_ptr[col_idx[k] + 1] = col_ptr[col_idx[k] + 1] + 1
   }
@@ -33,8 +33,8 @@ pub fn[F] Csc::from_csr(a : @csr.Csr[F]) -> Csc[F] {
     col_ptr[j + 1] = col_ptr[j + 1] + col_ptr[j]
   }
   // scatter: walk rows in order, so each column receives ascending rows
-  let next : Array[Int] = col_ptr.copy()
-  let row_idx : Array[Int] = Array::make(nnz, 0)
+  let next : Array[Int32] = col_ptr.copy()
+  let row_idx : Array[Int32] = Array::make(nnz, 0)
   let out_vals : Array[F] = Array::make(nnz, vals[0])
   for i = 0; i < nrows; i = i + 1 {
     for k = row_ptr[i]; k < row_ptr[i + 1]; k = k + 1 {
@@ -66,15 +66,15 @@ pub fn[F] Csc::to_csr(self : Csc[F]) -> @csr.Csr[F] {
       [],
     )
   }
-  let row_ptr : Array[Int] = Array::make(nrows + 1, 0)
+  let row_ptr : Array[Int32] = Array::make(nrows + 1, 0)
   for k = 0; k < nnz; k = k + 1 {
     row_ptr[row_idx[k] + 1] = row_ptr[row_idx[k] + 1] + 1
   }
   for i = 0; i < nrows; i = i + 1 {
     row_ptr[i + 1] = row_ptr[i + 1] + row_ptr[i]
   }
-  let next : Array[Int] = row_ptr.copy()
-  let col_idx : Array[Int] = Array::make(nnz, 0)
+  let next : Array[Int32] = row_ptr.copy()
+  let col_idx : Array[Int32] = Array::make(nnz, 0)
   let out_vals : Array[F] = Array::make(nnz, vals[0])
   for j = 0; j < ncols; j = j + 1 {
     for k = col_ptr[j]; k < col_ptr[j + 1]; k = k + 1 {
@@ -100,7 +100,7 @@ pub fn[F : Add] Csc::from_coo(a : @coo.Coo[F]) -> Csc[F] {
   let cols = a.cols()
   let vals = a.vals()
   let nnz = vals.length()
-  let col_ptr : Array[Int] = Array::make(ncols + 1, 0)
+  let col_ptr : Array[Int32] = Array::make(ncols + 1, 0)
   for k = 0; k < nnz; k = k + 1 {
     col_ptr[cols[k] + 1] = col_ptr[cols[k] + 1] + 1
   }
@@ -114,9 +114,9 @@ pub fn[F : Add] Csc::from_coo(a : @coo.Coo[F]) -> Csc[F] {
   for k = 0; k < nnz; k = k + 1 {
     buckets[cols[k]].push({ idx: rows[k], val: vals[k], })
   }
-  let row_idx : Array[Int] = Array(capacity=nnz)
+  let row_idx : Array[Int32] = Array(capacity=nnz)
   let out_vals : Array[F] = Array(capacity=nnz)
-  let merged_ptr : Array[Int] = Array::make(ncols + 1, 0)
+  let merged_ptr : Array[Int32] = Array::make(ncols + 1, 0)
   for j = 0; j < ncols; j = j + 1 {
     let col = buckets[j]
     col.sort_by((x, y) => x.idx.compare(y.idx))
@@ -145,6 +145,6 @@ pub fn[F : Add] Csc::from_coo(a : @coo.Coo[F]) -> Csc[F] {
 
 ///|
 priv struct Slot[F] {
-  idx : Int
+  idx : Int32
   val : F
 }

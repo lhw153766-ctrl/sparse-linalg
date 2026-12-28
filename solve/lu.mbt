@@ -14,59 +14,60 @@
 ///|
 /// Sparse LU factorization `P B = L U`, with optional symmetric AMD ordering
 /// `B = Q A Q^T`.
+#derive(Debug)
 pub struct LuFactor {
-  n : Int
+  n : Int32
   // Optional symmetric AMD ordering (`perm[old] = new`).
-  col_perm : Array[Int]?
+  col_perm : Array[Int32]?
   // Row permutation from partial pivoting: `row_perm[k]` is pivoted at step k.
-  row_perm : Array[Int]
+  row_perm : Array[Int32]
   // Column-oriented L (index 0 of each column is unit diagonal 1.0).
-  l_col_ptr : Array[Int]
-  l_row_idx : Array[Int]
+  l_col_ptr : Array[Int32]
+  l_row_idx : Array[Int32]
   l_vals : Array[Double]
   // Column-oriented U (last entry of each column is diagonal U[k, k]).
-  u_col_ptr : Array[Int]
-  u_row_idx : Array[Int]
+  u_col_ptr : Array[Int32]
+  u_row_idx : Array[Int32]
   u_vals : Array[Double]
   // Sign of det(A) (+1 or -1) and log(|det(A)|).
-  det_sign : Int
+  det_sign : Int32
   log_abs_det : Double
-} derive(Debug)
+}
 
 ///|
 /// Matrix dimension `n`.
-pub fn LuFactor::n(self : LuFactor) -> Int {
+pub fn LuFactor::n(self : LuFactor) -> Int32 {
   self.n
 }
 
 ///|
 /// Number of stored entries in `L` (including the unit diagonal).
-pub fn LuFactor::l_nnz(self : LuFactor) -> Int {
+pub fn LuFactor::l_nnz(self : LuFactor) -> Int32 {
   self.l_vals.length()
 }
 
 ///|
 /// Number of stored entries in `U` (including the diagonal).
-pub fn LuFactor::u_nnz(self : LuFactor) -> Int {
+pub fn LuFactor::u_nnz(self : LuFactor) -> Int32 {
   self.u_vals.length()
 }
 
 ///|
 /// Total number of stored entries across `L` and `U`.
-pub fn LuFactor::nnz(self : LuFactor) -> Int {
+pub fn LuFactor::nnz(self : LuFactor) -> Int32 {
   self.l_vals.length() + self.u_vals.length()
 }
 
 ///|
 /// Returns `(log(|det(A)|), sign(det(A)))`, where `sign` is `+1` or `-1`.
 /// For an empty 0x0 matrix, returns `(0.0, 1)`.
-pub fn LuFactor::log_abs_determinant(self : LuFactor) -> (Double, Int) {
+pub fn LuFactor::log_abs_determinant(self : LuFactor) -> (Double, Int32) {
   (self.log_abs_det, self.det_sign)
 }
 
 ///|
 /// Compute the parity (+1 even, -1 odd) of a permutation via cycle traversal.
-fn permutation_sign(perm : Array[Int]) -> Int {
+fn permutation_sign(perm : Array[Int32]) -> Int32 {
   let n = perm.length()
   let visited : Array[Bool] = Array::make(n, false)
   let mut sign = 1
@@ -94,15 +95,15 @@ fn permutation_sign(perm : Array[Int]) -> Int {
 /// reading `xi` backwards yields topological order for `L x = b`. Unpivoted
 /// rows (`pinv[r] < 0`) are collected in `unpivoted`.
 fn lu_dfs(
-  start_row : Int,
-  step : Int,
-  pinv : Array[Int],
-  mark : Array[Int],
-  l_rows : Array[Array[Int]],
-  xi : Array[Int],
-  unpivoted : Array[Int],
-  stack_node : Array[Int],
-  stack_pos : Array[Int],
+  start_row : Int32,
+  step : Int32,
+  pinv : Array[Int32],
+  mark : Array[Int32],
+  l_rows : Array[Array[Int32]],
+  xi : Array[Int32],
+  unpivoted : Array[Int32],
+  stack_node : Array[Int32],
+  stack_pos : Array[Int32],
 ) -> Unit {
   if mark[start_row] == step {
     return
@@ -149,7 +150,7 @@ fn lu_dfs(
 fn lu_factor_core(
   b : @csr.Csr[Double],
   pivot_tol : Double,
-  col_perm : Array[Int]?,
+  col_perm : Array[Int32]?,
 ) -> LuFactor raise @err.SparseError {
   if b.nrows() != b.ncols() {
     raise @err.SparseError::NotSquare(b.nrows(), b.ncols())
@@ -187,19 +188,19 @@ fn lu_factor_core(
   let cp = csc.col_ptr()
   let ri = csc.row_idx()
   let av = csc.vals()
-  let pinv : Array[Int] = Array::make(n, -1)
-  let row_perm : Array[Int] = Array::make(n, 0)
-  let mark : Array[Int] = Array::make(n, -1)
+  let pinv : Array[Int32] = Array::make(n, -1)
+  let row_perm : Array[Int32] = Array::make(n, 0)
+  let mark : Array[Int32] = Array::make(n, -1)
   let x : Array[Double] = Array::make(n, 0.0)
   // Per-column dynamic buffers during factorization (flattened at the end).
-  let l_rows_dyn : Array[Array[Int]] = Array::makei(n, _ => [])
+  let l_rows_dyn : Array[Array[Int32]] = Array::makei(n, _ => [])
   let l_vals_dyn : Array[Array[Double]] = Array::makei(n, _ => [])
-  let u_rows_dyn : Array[Array[Int]] = Array::makei(n, _ => [])
+  let u_rows_dyn : Array[Array[Int32]] = Array::makei(n, _ => [])
   let u_vals_dyn : Array[Array[Double]] = Array::makei(n, _ => [])
-  let xi : Array[Int] = []
-  let unpivoted : Array[Int] = []
-  let stack_node : Array[Int] = []
-  let stack_pos : Array[Int] = []
+  let xi : Array[Int32] = []
+  let unpivoted : Array[Int32] = []
+  let stack_node : Array[Int32] = []
+  let stack_pos : Array[Int32] = []
   let mut total_l = 0L
   let mut total_u = 0L
   let mut log_abs_det = 0.0
@@ -215,7 +216,7 @@ fn lu_factor_core(
     }
     // 2. Sparse lower-triangular solve over pivoted reachable nodes in
     // topological order (reverse of postorder in `xi`).
-    let u_r : Array[Int] = Array(capacity=xi.length() + 1)
+    let u_r : Array[Int32] = Array(capacity=xi.length() + 1)
     let u_v : Array[Double] = Array(capacity=xi.length() + 1)
     for t = xi.length() - 1; t >= 0; t = t - 1 {
       let r = xi[t]
@@ -285,7 +286,7 @@ fn lu_factor_core(
     total_u = total_u + u_r.length().to_int64()
     let _ = @err.check_sparse_nnz(total_u)
     // Store L[:, k] with unit diagonal at index 0.
-    let l_r : Array[Int] = [piv_row]
+    let l_r : Array[Int32] = [piv_row]
     let l_v : Array[Double] = [1.0]
     x[piv_row] = 0.0
     for r in unpivoted {
@@ -314,11 +315,11 @@ fn lu_factor_core(
   // Flatten L (remapping row indices through `pinv`) and U into flat CSC arrays.
   let l_nnz = @err.check_sparse_nnz(total_l)
   let u_nnz = @err.check_sparse_nnz(total_u)
-  let l_col_ptr : Array[Int] = Array::make(n + 1, 0)
-  let l_row_idx : Array[Int] = Array::make(l_nnz, 0)
+  let l_col_ptr : Array[Int32] = Array::make(n + 1, 0)
+  let l_row_idx : Array[Int32] = Array::make(l_nnz, 0)
   let l_vals : Array[Double] = Array::make(l_nnz, 0.0)
-  let u_col_ptr : Array[Int] = Array::make(n + 1, 0)
-  let u_row_idx : Array[Int] = Array::make(u_nnz, 0)
+  let u_col_ptr : Array[Int32] = Array::make(n + 1, 0)
+  let u_row_idx : Array[Int32] = Array::make(u_nnz, 0)
   let u_vals : Array[Double] = Array::make(u_nnz, 0.0)
   let mut lp = 0
   let mut up = 0
@@ -365,7 +366,7 @@ fn lu_factor_core(
 /// lower fill-in.
 pub fn LuFactor::new(
   a : @csr.Csr[Double],
-  pivot_tol? : Double = 1.0,
+  pivot_tol~ : Double = 1.0,
 ) -> LuFactor raise @err.SparseError {
   lu_factor_core(a, pivot_tol, None)
 }
@@ -376,7 +377,7 @@ pub fn LuFactor::new(
 /// by `solve` and `solve_transpose`.
 pub fn LuFactor::new_with_amd(
   a : @csr.Csr[Double],
-  pivot_tol? : Double = 1.0,
+  pivot_tol~ : Double = 1.0,
 ) -> LuFactor raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -559,7 +560,7 @@ pub fn LuFactor::solve_multi(
 pub fn LuFactor::refactorize(
   self : LuFactor,
   a : @csr.Csr[Double],
-  pivot_tol? : Double = 1.0,
+  pivot_tol~ : Double = 1.0,
 ) -> LuFactor raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -615,8 +616,8 @@ pub fn LuFactor::solve_refined(
   self : LuFactor,
   a : @csr.Csr[Double],
   b : Array[Double],
-  max_steps? : Int = 3,
-  tol? : Double = 1.0e-14,
+  max_steps~ : Int32 = 3,
+  tol~ : Double = 1.0e-14,
 ) -> (Array[Double], Double) raise @err.SparseError {
   check_system(a, b)
   if a.nrows() != self.n {

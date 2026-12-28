@@ -47,9 +47,9 @@ fn system_magnitude(a : @csr.Csr[Double], b : Array[Double]) -> Double {
 pub fn cg(
   a : @csr.Csr[Double],
   b : Array[Double],
-  options? : SolverOptions = SolverOptions::defaults(),
-  precond? : Precond = Precond::Identity,
-  initial? : Array[Double]? = None,
+  options~ : SolverOptions = SolverOptions::defaults(),
+  precond~ : Precond = Precond::Identity,
+  initial~ : Array[Double]? = None,
 ) -> SolveResult raise @err.SparseError {
   check_system(a, b)
   check_solver_options(options)
@@ -182,9 +182,9 @@ pub fn cg(
 pub fn bicgstab(
   a : @csr.Csr[Double],
   b : Array[Double],
-  options? : SolverOptions = SolverOptions::defaults(),
-  precond? : Precond = Precond::Identity,
-  initial? : Array[Double]? = None,
+  options~ : SolverOptions = SolverOptions::defaults(),
+  precond~ : Precond = Precond::Identity,
+  initial~ : Array[Double]? = None,
 ) -> SolveResult raise @err.SparseError {
   check_system(a, b)
   check_solver_options(options)
@@ -409,10 +409,10 @@ fn starting_point(
 pub fn gmres(
   a : @csr.Csr[Double],
   b : Array[Double],
-  options? : SolverOptions = SolverOptions::defaults(),
-  precond? : Precond = Precond::Identity,
-  restart? : Int = 30,
-  initial? : Array[Double]? = None,
+  options~ : SolverOptions = SolverOptions::defaults(),
+  precond~ : Precond = Precond::Identity,
+  restart~ : Int32 = 30,
+  initial~ : Array[Double]? = None,
 ) -> SolveResult raise @err.SparseError {
   check_system(a, b)
   check_solver_options(options)
@@ -615,8 +615,8 @@ fn apply_gmres_update(
   basis : Array[Array[Double]],
   h : Array[Double],
   g : Array[Double],
-  m : Int,
-  used : Int,
+  m : Int32,
+  used : Int32,
   precond : Precond,
 ) -> Unit raise @err.SparseError {
   let n = x.length()

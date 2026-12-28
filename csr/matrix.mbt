@@ -13,10 +13,10 @@
 ///|
 /// A matrix in compressed sparse row form.
 pub struct Csr[F] {
-  nrows : Int
-  ncols : Int
-  row_ptr : Array[Int]
-  col_idx : Array[Int]
+  nrows : Int32
+  ncols : Int32
+  row_ptr : Array[Int32]
+  col_idx : Array[Int32]
   vals : Array[F]
 }
 
@@ -28,10 +28,10 @@ pub struct Csr[F] {
 /// duplicated columns within a row. Use `Csr::new_unchecked` on hot paths
 /// where the arrays were just produced by a builder that already upholds them.
 pub fn[F] Csr::new(
-  nrows : Int,
-  ncols : Int,
-  row_ptr : Array[Int],
-  col_idx : Array[Int],
+  nrows : Int32,
+  ncols : Int32,
+  row_ptr : Array[Int32],
+  col_idx : Array[Int32],
   vals : Array[F],
 ) -> Csr[F] raise @err.SparseError {
   if nrows < 0 || ncols < 0 {
@@ -112,10 +112,10 @@ pub fn[F] Csr::new(
 /// Skips validation entirely. Intended for builders inside this module and for
 /// callers who have just sorted and deduplicated their own triplets.
 pub fn[F] Csr::new_unchecked(
-  nrows : Int,
-  ncols : Int,
-  row_ptr : Array[Int],
-  col_idx : Array[Int],
+  nrows : Int32,
+  ncols : Int32,
+  row_ptr : Array[Int32],
+  col_idx : Array[Int32],
   vals : Array[F],
 ) -> Csr[F] {
   { nrows, ncols, row_ptr, col_idx, vals, }
@@ -123,19 +123,19 @@ pub fn[F] Csr::new_unchecked(
 
 ///|
 /// Number of rows.
-pub fn[F] Csr::nrows(self : Csr[F]) -> Int {
+pub fn[F] Csr::nrows(self : Csr[F]) -> Int32 {
   self.nrows
 }
 
 ///|
 /// Number of columns.
-pub fn[F] Csr::ncols(self : Csr[F]) -> Int {
+pub fn[F] Csr::ncols(self : Csr[F]) -> Int32 {
   self.ncols
 }
 
 ///|
 /// Number of stored entries.
-pub fn[F] Csr::nnz(self : Csr[F]) -> Int {
+pub fn[F] Csr::nnz(self : Csr[F]) -> Int32 {
   self.vals.length()
 }
 
@@ -148,14 +148,14 @@ pub fn[F] Csr::shape(self : Csr[F]) -> @err.Shape {
 ///|
 /// Direct access to the underlying row pointer array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn[F] Csr::row_ptr(self : Csr[F]) -> Array[Int] {
+pub fn[F] Csr::row_ptr(self : Csr[F]) -> Array[Int32] {
   self.row_ptr
 }
 
 ///|
 /// Direct access to the underlying column index array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn[F] Csr::col_idx(self : Csr[F]) -> Array[Int] {
+pub fn[F] Csr::col_idx(self : Csr[F]) -> Array[Int32] {
   self.col_idx
 }
 
@@ -168,7 +168,10 @@ pub fn[F] Csr::vals(self : Csr[F]) -> Array[F] {
 
 ///|
 /// Number of stored entries in row `i`.
-pub fn[F] Csr::row_nnz(self : Csr[F], i : Int) -> Int raise @err.SparseError {
+pub fn[F] Csr::row_nnz(
+  self : Csr[F],
+  i : Int32,
+) -> Int32 raise @err.SparseError {
   if i < 0 || i >= self.nrows {
     raise @err.SparseError::IndexOutOfBounds(i, 0, self.nrows, self.ncols)
   }
@@ -179,8 +182,8 @@ pub fn[F] Csr::row_nnz(self : Csr[F], i : Int) -> Int raise @err.SparseError {
 /// The half-open slot range `[start, end)` holding row `i`.
 pub fn[F] Csr::row_range(
   self : Csr[F],
-  i : Int,
-) -> (Int, Int) raise @err.SparseError {
+  i : Int32,
+) -> (Int32, Int32) raise @err.SparseError {
   if i < 0 || i >= self.nrows {
     raise @err.SparseError::IndexOutOfBounds(i, 0, self.nrows, self.ncols)
   }
@@ -193,9 +196,9 @@ pub fn[F] Csr::row_range(
 /// Binary search, so this is `O(log row_nnz)`.
 pub fn[F] Csr::find(
   self : Csr[F],
-  i : Int,
-  j : Int,
-) -> Int? raise @err.SparseError {
+  i : Int32,
+  j : Int32,
+) -> Int32? raise @err.SparseError {
   if i < 0 || i >= self.nrows || j < 0 || j >= self.ncols {
     raise @err.SparseError::IndexOutOfBounds(i, j, self.nrows, self.ncols)
   }
@@ -219,8 +222,8 @@ pub fn[F] Csr::find(
 /// Read entry `(i, j)`, or `None` when it is not stored.
 pub fn[F] Csr::get(
   self : Csr[F],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
 ) -> F? raise @err.SparseError {
   match self.find(i, j) {
     Some(k) => Some(self.vals[k])
@@ -235,8 +238,8 @@ pub fn[F] Csr::get(
 /// passes `Default::default()`.
 pub fn[F] Csr::get_or(
   self : Csr[F],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
   fallback : F,
 ) -> F raise @err.SparseError {
   match self.find(i, j) {
@@ -249,8 +252,8 @@ pub fn[F] Csr::get_or(
 /// True when `(i, j)` is explicitly stored.
 pub fn[F] Csr::contains(
   self : Csr[F],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
 ) -> Bool raise @err.SparseError {
   match self.find(i, j) {
     Some(_) => true
@@ -408,8 +411,8 @@ pub fn[F : Mul] Csr::scale(self : Csr[F], alpha : F) -> Csr[F] {
 
 ///|
 /// Number of structurally non-zero entries per row.
-pub fn[F] Csr::row_nnz_all(self : Csr[F]) -> Array[Int] {
-  let out : Array[Int] = Array::make(self.nrows, 0)
+pub fn[F] Csr::row_nnz_all(self : Csr[F]) -> Array[Int32] {
+  let out : Array[Int32] = Array::make(self.nrows, 0)
   for i = 0; i < self.nrows; i = i + 1 {
     out[i] = self.row_ptr[i + 1] - self.row_ptr[i]
   }
@@ -418,7 +421,7 @@ pub fn[F] Csr::row_nnz_all(self : Csr[F]) -> Array[Int] {
 
 ///|
 /// Largest number of stored entries in any row.
-pub fn[F] Csr::max_row_nnz(self : Csr[F]) -> Int {
+pub fn[F] Csr::max_row_nnz(self : Csr[F]) -> Int32 {
   let mut m = 0
   for i = 0; i < self.nrows; i = i + 1 {
     let n = self.row_ptr[i + 1] - self.row_ptr[i]

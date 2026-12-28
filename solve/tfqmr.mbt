@@ -23,9 +23,9 @@
 pub fn tfqmr(
   a : @csr.Csr[Double],
   b : Array[Double],
-  options? : SolverOptions = SolverOptions::defaults(),
-  precond? : Precond = Precond::Identity,
-  initial? : Array[Double]? = None,
+  options~ : SolverOptions = SolverOptions::defaults(),
+  precond~ : Precond = Precond::Identity,
+  initial~ : Array[Double]? = None,
 ) -> SolveResult raise @err.SparseError {
   check_system(a, b)
   check_solver_options(options)

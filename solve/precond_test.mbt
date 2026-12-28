@@ -1,10 +1,10 @@
 // Tests for IC(0) and ILUT(p, tau) preconditioners.
 
 ///|
-fn make_poisson_2d(k : Int) -> @csr.Csr[Double] {
+fn make_poisson_2d(k : Int32) -> @csr.Csr[Double] {
   let n = k * k
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
@@ -34,10 +34,10 @@ fn make_poisson_2d(k : Int) -> @csr.Csr[Double] {
 }
 
 ///|
-fn make_advection_diffusion_2d(k : Int, beta : Double) -> @csr.Csr[Double] {
+fn make_advection_diffusion_2d(k : Int32, beta : Double) -> @csr.Csr[Double] {
   let n = k * k
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {

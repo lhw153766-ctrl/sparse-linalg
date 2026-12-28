@@ -1,9 +1,9 @@
 // Tests for symmetric Lanczos, shift-and-invert Lanczos, and power iteration.
 
 ///|
-fn path_dirichlet_laplacian(n : Int) -> @csr.Csr[Double] {
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+fn path_dirichlet_laplacian(n : Int32) -> @csr.Csr[Double] {
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   for i = 0; i < n; i = i + 1 {
     if i > 0 {
@@ -22,10 +22,10 @@ fn path_dirichlet_laplacian(n : Int) -> @csr.Csr[Double] {
 }
 
 ///|
-fn grid_dirichlet_laplacian(k : Int) -> @csr.Csr[Double] {
+fn grid_dirichlet_laplacian(k : Int32) -> @csr.Csr[Double] {
   let n = k * k
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
@@ -75,8 +75,8 @@ fn two_community_laplacian() -> @csr.Csr[Double] {
   adj[10][0] = 1.0
   adj[1][11] = 1.0
   adj[11][1] = 1.0
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   for i = 0; i < n; i = i + 1 {
     let mut deg = 0.0

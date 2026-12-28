@@ -7,10 +7,10 @@
 //   moon bench --target wasm-gc --release
 
 ///|
-fn bench_eigen_grid(k : Int) -> @csr.Csr[Double] {
+fn bench_eigen_grid(k : Int32) -> @csr.Csr[Double] {
   let n = k * k
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array(capacity=5 * n)
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array(capacity=5 * n)
   let va : Array[Double] = Array(capacity=5 * n)
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {
@@ -40,9 +40,9 @@ fn bench_eigen_grid(k : Int) -> @csr.Csr[Double] {
 }
 
 ///|
-fn bench_eigen_identity(n : Int) -> @csr.Csr[Double] {
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = Array::make(n, 0)
+fn bench_eigen_identity(n : Int32) -> @csr.Csr[Double] {
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = Array::make(n, 0)
   let va : Array[Double] = Array::make(n, 1.0)
   for i = 0; i < n; i = i + 1 {
     ci[i] = i

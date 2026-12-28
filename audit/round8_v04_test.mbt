@@ -12,7 +12,7 @@ fn r8_rejected(f : () -> Unit raise @err.SparseError) -> Bool {
 }
 
 ///|
-fn r8_pascal(n : Int) -> @csr.Csr[Double] raise @err.SparseError {
+fn r8_pascal(n : Int32) -> @csr.Csr[Double] raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for i = 0; i < n; i = i + 1 {
     for j = 0; j < n; j = j + 1 {
@@ -28,7 +28,7 @@ fn r8_pascal(n : Int) -> @csr.Csr[Double] raise @err.SparseError {
 
 ///|
 fn r8_tridiag(
-  n : Int,
+  n : Int32,
   diag : Double,
   lower : Double,
   upper : Double,
@@ -493,7 +493,7 @@ test "r8 tfqmr validates inputs, all preconditioners, scales, and breakdowns" {
 
 ///|
 fn r8_tfqmr_raises_extreme(
-  n : Int,
+  n : Int32,
   dense : Array[Double],
   b : Array[Double],
   initial : Array[Double]?,

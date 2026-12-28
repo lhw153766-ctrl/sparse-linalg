@@ -14,9 +14,10 @@
 
 ///|
 /// A diagonal (Jacobi) preconditioner: `M = diag(A)`.
+#derive(Debug)
 pub struct JacobiPrecond {
   inv_diag : Array[Double]
-} derive(Debug)
+}
 
 ///|
 /// Build the Jacobi preconditioner, rejecting a matrix with a zero on the
@@ -88,24 +89,25 @@ pub fn JacobiPrecond::inv_diag(self : JacobiPrecond) -> Array[Double] {
 /// The factors are stored in a single CSR structure. The strictly lower part
 /// holds the multipliers of `L` (whose diagonal is implicitly 1) and the upper
 /// part including the diagonal holds `U`.
+#derive(Debug)
 pub struct Ilu0Precond {
-  n : Int
-  row_ptr : Array[Int]
-  col_idx : Array[Int]
+  n : Int32
+  row_ptr : Array[Int32]
+  col_idx : Array[Int32]
   vals : Array[Double]
   // Position of each diagonal entry, so the triangular solves do not have to
   // search for it on every iteration.
-  diag_pos : Array[Int]
-} derive(Debug)
+  diag_pos : Array[Int32]
+}
 
 ///|
 /// Positions of the diagonal in each row, or `None` when some row has no
 /// diagonal entry. ILU(0) is only defined when the diagonal is present.
-fn find_diagonals(a : @csr.Csr[Double]) -> Array[Int]? {
+fn find_diagonals(a : @csr.Csr[Double]) -> Array[Int32]? {
   let n = a.nrows()
   let rp = a.row_ptr()
   let ci = a.col_idx()
-  let pos : Array[Int] = Array::make(n, -1)
+  let pos : Array[Int32] = Array::make(n, -1)
   for i = 0; i < n; i = i + 1 {
     for k = rp[i]; k < rp[i + 1]; k = k + 1 {
       if ci[k] == i {
@@ -122,7 +124,12 @@ fn find_diagonals(a : @csr.Csr[Double]) -> Array[Int]? {
 // Position of column `j` inside row `i` of a CSR pattern, or -1.
 
 ///|
-fn find_in_row(rp : Array[Int], ci : Array[Int], i : Int, j : Int) -> Int {
+fn find_in_row(
+  rp : Array[Int32],
+  ci : Array[Int32],
+  i : Int32,
+  j : Int32,
+) -> Int32 {
   let mut lo = rp[i]
   let mut hi = rp[i + 1]
   while lo < hi {
@@ -206,7 +213,7 @@ pub fn Ilu0Precond::new(
 
 ///|
 /// Number of stored entries in the factors, which equals the number in `A`.
-pub fn Ilu0Precond::nnz(self : Ilu0Precond) -> Int {
+pub fn Ilu0Precond::nnz(self : Ilu0Precond) -> Int32 {
   self.vals.length()
 }
 
@@ -279,6 +286,7 @@ pub fn Ilu0Precond::apply(
 ///
 /// This is an enum rather than a trait so that a caller can select one from
 /// configuration and so that every built-in variant is visible in the API.
+#derive(Debug)
 pub(all) enum Precond {
   /// No preconditioning: `M^-1 r = r`.
   Identity
@@ -292,7 +300,7 @@ pub(all) enum Precond {
   Ilut(IlutPrecond)
   /// Symmetric Successive Over-Relaxation (SPD for `0 < omega < 2` on SPD `A`).
   Ssor(SsorPrecond)
-} derive(Debug)
+}
 
 ///|
 /// Apply the preconditioner: `z = M^-1 r`.

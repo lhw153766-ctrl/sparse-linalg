@@ -15,10 +15,10 @@
 ///|
 /// A matrix in compressed sparse column form.
 pub struct Csc[F] {
-  nrows : Int
-  ncols : Int
-  col_ptr : Array[Int]
-  row_idx : Array[Int]
+  nrows : Int32
+  ncols : Int32
+  col_ptr : Array[Int32]
+  row_idx : Array[Int32]
   vals : Array[F]
 }
 
@@ -29,10 +29,10 @@ pub struct Csc[F] {
 /// 0 or end at `nnz`, a decreasing `col_ptr`, mismatched `row_idx`/`vals`
 /// lengths, out-of-range rows, and unsorted or duplicated rows within a column.
 pub fn[F] Csc::new(
-  nrows : Int,
-  ncols : Int,
-  col_ptr : Array[Int],
-  row_idx : Array[Int],
+  nrows : Int32,
+  ncols : Int32,
+  col_ptr : Array[Int32],
+  row_idx : Array[Int32],
   vals : Array[F],
 ) -> Csc[F] raise @err.SparseError {
   if nrows < 0 || ncols < 0 {
@@ -110,10 +110,10 @@ pub fn[F] Csc::new(
 ///|
 /// Build a CSC matrix from arrays already known to be valid.
 pub fn[F] Csc::new_unchecked(
-  nrows : Int,
-  ncols : Int,
-  col_ptr : Array[Int],
-  row_idx : Array[Int],
+  nrows : Int32,
+  ncols : Int32,
+  col_ptr : Array[Int32],
+  row_idx : Array[Int32],
   vals : Array[F],
 ) -> Csc[F] {
   { nrows, ncols, col_ptr, row_idx, vals, }
@@ -121,19 +121,19 @@ pub fn[F] Csc::new_unchecked(
 
 ///|
 /// Number of rows.
-pub fn[F] Csc::nrows(self : Csc[F]) -> Int {
+pub fn[F] Csc::nrows(self : Csc[F]) -> Int32 {
   self.nrows
 }
 
 ///|
 /// Number of columns.
-pub fn[F] Csc::ncols(self : Csc[F]) -> Int {
+pub fn[F] Csc::ncols(self : Csc[F]) -> Int32 {
   self.ncols
 }
 
 ///|
 /// Number of stored entries.
-pub fn[F] Csc::nnz(self : Csc[F]) -> Int {
+pub fn[F] Csc::nnz(self : Csc[F]) -> Int32 {
   self.vals.length()
 }
 
@@ -146,14 +146,14 @@ pub fn[F] Csc::shape(self : Csc[F]) -> @err.Shape {
 ///|
 /// Direct access to the underlying column pointer array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn[F] Csc::col_ptr(self : Csc[F]) -> Array[Int] {
+pub fn[F] Csc::col_ptr(self : Csc[F]) -> Array[Int32] {
   self.col_ptr
 }
 
 ///|
 /// Direct access to the underlying row index array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn[F] Csc::row_idx(self : Csc[F]) -> Array[Int] {
+pub fn[F] Csc::row_idx(self : Csc[F]) -> Array[Int32] {
   self.row_idx
 }
 
@@ -166,7 +166,10 @@ pub fn[F] Csc::vals(self : Csc[F]) -> Array[F] {
 
 ///|
 /// Number of stored entries in column `j`.
-pub fn[F] Csc::col_nnz(self : Csc[F], j : Int) -> Int raise @err.SparseError {
+pub fn[F] Csc::col_nnz(
+  self : Csc[F],
+  j : Int32,
+) -> Int32 raise @err.SparseError {
   if j < 0 || j >= self.ncols {
     raise @err.SparseError::IndexOutOfBounds(0, j, self.nrows, self.ncols)
   }
@@ -177,8 +180,8 @@ pub fn[F] Csc::col_nnz(self : Csc[F], j : Int) -> Int raise @err.SparseError {
 /// The half-open slot range `[start, end)` holding column `j`.
 pub fn[F] Csc::col_range(
   self : Csc[F],
-  j : Int,
-) -> (Int, Int) raise @err.SparseError {
+  j : Int32,
+) -> (Int32, Int32) raise @err.SparseError {
   if j < 0 || j >= self.ncols {
     raise @err.SparseError::IndexOutOfBounds(0, j, self.nrows, self.ncols)
   }
@@ -189,9 +192,9 @@ pub fn[F] Csc::col_range(
 /// Position of row `i` inside column `j`, or `None` when the entry is absent.
 pub fn[F] Csc::find(
   self : Csc[F],
-  i : Int,
-  j : Int,
-) -> Int? raise @err.SparseError {
+  i : Int32,
+  j : Int32,
+) -> Int32? raise @err.SparseError {
   if i < 0 || i >= self.nrows || j < 0 || j >= self.ncols {
     raise @err.SparseError::IndexOutOfBounds(i, j, self.nrows, self.ncols)
   }
@@ -215,8 +218,8 @@ pub fn[F] Csc::find(
 /// Read entry `(i, j)`, or `None` when it is not stored.
 pub fn[F] Csc::get(
   self : Csc[F],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
 ) -> F? raise @err.SparseError {
   match self.find(i, j) {
     Some(k) => Some(self.vals[k])
@@ -228,8 +231,8 @@ pub fn[F] Csc::get(
 /// The stored value at `(i, j)`, or `fallback` when the entry is absent.
 pub fn[F] Csc::get_or(
   self : Csc[F],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
   fallback : F,
 ) -> F raise @err.SparseError {
   match self.find(i, j) {
@@ -242,8 +245,8 @@ pub fn[F] Csc::get_or(
 /// True when `(i, j)` is explicitly stored.
 pub fn[F] Csc::contains(
   self : Csc[F],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
 ) -> Bool raise @err.SparseError {
   match self.find(i, j) {
     Some(_) => true
@@ -370,7 +373,7 @@ pub fn[F : Mul] Csc::scale(self : Csc[F], alpha : F) -> Csc[F] {
 
 ///|
 /// Largest number of stored entries in any column.
-pub fn[F] Csc::max_col_nnz(self : Csc[F]) -> Int {
+pub fn[F] Csc::max_col_nnz(self : Csc[F]) -> Int32 {
   let mut m = 0
   for j = 0; j < self.ncols; j = j + 1 {
     let n = self.col_ptr[j + 1] - self.col_ptr[j]

@@ -20,7 +20,7 @@ fn close(a : Double, b : Double, tol : Double) -> Bool {
 ///|
 fn random_sparse(
   rng : @integration.Rng,
-  n : Int,
+  n : Int32,
   density : Double,
 ) -> (@csr.Csr[Double], Array[Double]) raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
@@ -44,7 +44,7 @@ fn random_sparse(
 ///|
 fn random_spd(
   rng : @integration.Rng,
-  n : Int,
+  n : Int32,
   density : Double,
 ) -> (@csr.Csr[Double], Array[Double]) raise @err.SparseError {
   let (m, m_dense) = random_sparse(rng, n, density)
@@ -362,7 +362,7 @@ test "the laplacian of a random graph matches its dense construction" {
   let rng = @integration.Rng::new(31)
   for trial = 0; trial < 10; trial = trial + 1 {
     let n = 5 + rng.below(12)
-    let edges : Array[(Int, Int)] = Array(capacity=2 * n)
+    let edges : Array[(Int32, Int32)] = Array(capacity=2 * n)
     for _e = 0; _e < 2 * n; _e = _e + 1 {
       edges.push((rng.below(n), rng.below(n)))
     }
@@ -395,7 +395,7 @@ test "the normalized laplacian of a random weighted graph matches its dense cons
   let rng = @integration.Rng::new(37)
   for trial = 0; trial < 10; trial = trial + 1 {
     let n = 3 + rng.below(6)
-    let edges : Array[(Int, Int, Double)] = Array(capacity=2 * n)
+    let edges : Array[(Int32, Int32, Double)] = Array(capacity=2 * n)
     for _e = 0; _e < 2 * n; _e = _e + 1 {
       let u = rng.below(n)
       let v = rng.below(n)
@@ -786,7 +786,7 @@ fn v04_max_diff(a : Array[Double], b : Array[Double]) -> Double {
 }
 
 ///|
-fn v04_pascal(n : Int) -> @csr.Csr[Double] raise @err.SparseError {
+fn v04_pascal(n : Int32) -> @csr.Csr[Double] raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for i = 0; i < n; i = i + 1 {
     for j = 0; j < n; j = j + 1 {

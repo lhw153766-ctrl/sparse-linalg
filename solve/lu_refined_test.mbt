@@ -1,7 +1,7 @@
 // Unit tests for LuFactor::solve_refined iterative refinement.
 
 ///|
-fn refined_pascal_matrix(n : Int) -> @csr.Csr[Double] raise @err.SparseError {
+fn refined_pascal_matrix(n : Int32) -> @csr.Csr[Double] raise @err.SparseError {
   let coo : @coo.Coo[Double] = @coo.Coo::empty(n, n)
   for i = 0; i < n; i = i + 1 {
     for j = 0; j < n; j = j + 1 {

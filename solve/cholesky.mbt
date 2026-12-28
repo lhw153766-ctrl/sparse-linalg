@@ -21,38 +21,39 @@
 ///
 /// The diagonal of each column is stored first, at `col_ptr[j]`, followed by
 /// the off-diagonal entries in increasing row order.
+#derive(Debug)
 pub struct CholeskyFactor {
-  n : Int
-  col_ptr : Array[Int]
-  counts : Array[Int]
-  row_idx : Array[Int]
+  n : Int32
+  col_ptr : Array[Int32]
+  counts : Array[Int32]
+  row_idx : Array[Int32]
   vals : Array[Double]
-} derive(Debug)
+}
 
 ///|
 /// Number of rows and columns.
-pub fn CholeskyFactor::n(self : CholeskyFactor) -> Int {
+pub fn CholeskyFactor::n(self : CholeskyFactor) -> Int32 {
   self.n
 }
 
 ///|
 /// Number of stored entries in `L`, which is at least `n` and generally more
 /// than the number of entries in `A` because of fill-in.
-pub fn CholeskyFactor::nnz(self : CholeskyFactor) -> Int {
+pub fn CholeskyFactor::nnz(self : CholeskyFactor) -> Int32 {
   self.vals.length()
 }
 
 ///|
 /// Direct access to the underlying column pointer array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn CholeskyFactor::col_ptr(self : CholeskyFactor) -> Array[Int] {
+pub fn CholeskyFactor::col_ptr(self : CholeskyFactor) -> Array[Int32] {
   self.col_ptr
 }
 
 ///|
 /// Direct access to the underlying row index array without copying.
 /// Callers should not mutate the array to preserve internal invariants.
-pub fn CholeskyFactor::row_idx(self : CholeskyFactor) -> Array[Int] {
+pub fn CholeskyFactor::row_idx(self : CholeskyFactor) -> Array[Int32] {
   self.row_idx
 }
 
@@ -67,8 +68,8 @@ pub fn CholeskyFactor::vals(self : CholeskyFactor) -> Array[Double] {
 /// Number of stored entries in column `j`.
 pub fn CholeskyFactor::col_nnz(
   self : CholeskyFactor,
-  j : Int,
-) -> Int raise @err.SparseError {
+  j : Int32,
+) -> Int32 raise @err.SparseError {
   if j < 0 || j >= self.n {
     raise @err.SparseError::IndexOutOfBounds(0, j, self.n, self.n)
   }
@@ -79,7 +80,7 @@ pub fn CholeskyFactor::col_nnz(
 /// The diagonal entry `L(j,j)`.
 pub fn CholeskyFactor::diag(
   self : CholeskyFactor,
-  j : Int,
+  j : Int32,
 ) -> Double raise @err.SparseError {
   if j < 0 || j >= self.n {
     raise @err.SparseError::IndexOutOfBounds(j, j, self.n, self.n)
@@ -107,12 +108,12 @@ pub fn CholeskyFactor::log_determinant(self : CholeskyFactor) -> Double {
 /// of `L`, or -1 for a root. Only entries above the diagonal in each column are
 /// examined, so the tree reflects the upper triangular part.
 fn elimination_tree(
-  n : Int,
-  col_ptr : Array[Int],
-  row_idx : Array[Int],
-) -> Array[Int] {
-  let parent : Array[Int] = Array::make(n, -1)
-  let ancestor : Array[Int] = Array::make(n, -1)
+  n : Int32,
+  col_ptr : Array[Int32],
+  row_idx : Array[Int32],
+) -> Array[Int32] {
+  let parent : Array[Int32] = Array::make(n, -1)
+  let ancestor : Array[Int32] = Array::make(n, -1)
   for k = 0; k < n; k = k + 1 {
     for p = col_ptr[k]; p < col_ptr[k + 1]; p = p + 1 {
       let mut i = row_idx[p]
@@ -139,14 +140,14 @@ fn elimination_tree(
 /// that the traversal can tell whether a node was already visited during *this*
 /// call without clearing the array in between.
 fn ereach(
-  n : Int,
-  col_ptr : Array[Int],
-  row_idx : Array[Int],
-  k : Int,
-  parent : Array[Int],
-  s : Array[Int],
-  mark : Array[Int],
-) -> Int {
+  n : Int32,
+  col_ptr : Array[Int32],
+  row_idx : Array[Int32],
+  k : Int32,
+  parent : Array[Int32],
+  s : Array[Int32],
+  mark : Array[Int32],
+) -> Int32 {
   let mut top = n
   mark[k] = k
   for p = col_ptr[k]; p < col_ptr[k + 1]; p = p + 1 {
@@ -202,12 +203,12 @@ pub fn CholeskyFactor::new(
   let ari = csc.row_idx()
   let ava = csc.vals()
   let parent = elimination_tree(n, acp, ari)
-  let s : Array[Int] = Array::make(n, 0)
-  let mark : Array[Int] = Array::make(n, -1)
+  let s : Array[Int32] = Array::make(n, 0)
+  let mark : Array[Int32] = Array::make(n, -1)
   // Symbolic pass: count the entries each column of L will hold, diagonal
   // included. Doing this up front lets the numeric pass write into a flat array
   // without ever growing it.
-  let counts : Array[Int] = Array::make(n, 1)
+  let counts : Array[Int32] = Array::make(n, 1)
   let mut factor_nnz = n.to_int64()
   for k = 0; k < n; k = k + 1 {
     let top = ereach(n, acp, ari, k, parent, s, mark)
@@ -217,7 +218,7 @@ pub fn CholeskyFactor::new(
       counts[s[sp]] = counts[s[sp]] + 1
     }
   }
-  let col_ptr : Array[Int] = Array::make(n + 1, 0)
+  let col_ptr : Array[Int32] = Array::make(n + 1, 0)
   for j = 0; j < n; j = j + 1 {
     col_ptr[j + 1] = @err.check_sparse_nnz(
       col_ptr[j].to_int64() + counts[j].to_int64(),
@@ -225,10 +226,10 @@ pub fn CholeskyFactor::new(
   }
   let total = col_ptr[n]
   @err.check_workspace_capacity(2L * factor_nnz + 7L * n.to_int64() + 1L)
-  let row_idx : Array[Int] = Array::make(total, 0)
+  let row_idx : Array[Int32] = Array::make(total, 0)
   let vals : Array[Double] = Array::make(total, 0.0)
   // `fill[j]` is where the next off-diagonal entry of column j goes.
-  let fill : Array[Int] = Array::make(n, 0)
+  let fill : Array[Int32] = Array::make(n, 0)
   for j = 0; j < n; j = j + 1 {
     fill[j] = col_ptr[j] + 1
   }

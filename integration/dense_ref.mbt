@@ -18,7 +18,7 @@
 /// Dense matrix-vector product, row-major.
 pub fn dense_matvec(
   a : Array[Double],
-  n : Int,
+  n : Int32,
   x : Array[Double],
 ) -> Array[Double] {
   let y : Array[Double] = Array::make(n, 0.0)
@@ -37,7 +37,7 @@ pub fn dense_matvec(
 pub fn dense_matmul(
   a : Array[Double],
   b : Array[Double],
-  n : Int,
+  n : Int32,
 ) -> Array[Double] {
   let c : Array[Double] = Array::make(n * n, 0.0)
   for i = 0; i < n; i = i + 1 {
@@ -59,7 +59,7 @@ pub fn dense_matmul(
 pub fn dense_solve(
   a_in : Array[Double],
   b_in : Array[Double],
-  n : Int,
+  n : Int32,
 ) -> Array[Double]? {
   let a = a_in.copy()
   let x = b_in.copy()
@@ -114,7 +114,7 @@ pub fn dense_solve(
 /// Dense Cholesky, returning the lower triangle in a full row-major array.
 ///
 /// Returns `None` when the matrix is not positive definite.
-pub fn dense_cholesky(a : Array[Double], n : Int) -> Array[Double]? {
+pub fn dense_cholesky(a : Array[Double], n : Int32) -> Array[Double]? {
   let l : Array[Double] = Array::make(n * n, 0.0)
   for i = 0; i < n; i = i + 1 {
     for j = 0; j <= i; j = j + 1 {
@@ -148,13 +148,13 @@ pub struct Rng {
 
 ///|
 /// Start from a fixed seed.
-pub fn Rng::new(seed : Int) -> Rng {
+pub fn Rng::new(seed : Int32) -> Rng {
   { state: seed.to_int64() % 2147483647L, }
 }
 
 ///|
 /// The next raw value.
-pub fn Rng::next(self : Rng) -> Int {
+pub fn Rng::next(self : Rng) -> Int32 {
   self.state = self.state * 48271L % 2147483647L
   self.state.to_int()
 }
@@ -168,7 +168,7 @@ pub fn Rng::uniform(self : Rng, lo : Double, hi : Double) -> Double {
 
 ///|
 /// An integer in `[0, n)`.
-pub fn Rng::below(self : Rng, n : Int) -> Int {
+pub fn Rng::below(self : Rng, n : Int32) -> Int32 {
   self.next() % n
 }
 
@@ -177,8 +177,8 @@ pub fn Rng::below(self : Rng, n : Int) -> Int {
 /// normal equations `(A^T A + damp^2 I) x = A^T b` solved by Gaussian elimination.
 pub fn dense_least_squares(
   a : Array[Double],
-  m : Int,
-  n : Int,
+  m : Int32,
+  n : Int32,
   b : Array[Double],
   damp : Double,
 ) -> Array[Double]? {
@@ -208,7 +208,7 @@ pub fn dense_least_squares(
 /// Shares no code path with the Lanczos tridiagonal QR solver, providing an
 /// independent oracle for small symmetric matrices. Returns eigenvalues sorted
 /// ascending.
-pub fn dense_sym_eigen(a_in : Array[Double], n : Int) -> Array[Double] {
+pub fn dense_sym_eigen(a_in : Array[Double], n : Int32) -> Array[Double] {
   let a = a_in.copy()
   for _sweep = 0; _sweep < 100 * n + 50; _sweep = _sweep + 1 {
     // Pick largest off-diagonal entry (p, q).

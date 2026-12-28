@@ -14,7 +14,7 @@ fn tfqmr_max_diff(a : Array[Double], b : Array[Double]) -> Double {
 
 ///|
 fn tfqmr_tridiag(
-  n : Int,
+  n : Int32,
   diag : Double,
   lower : Double,
   upper : Double,

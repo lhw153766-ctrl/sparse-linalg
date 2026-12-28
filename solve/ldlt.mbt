@@ -13,29 +13,30 @@
 /// `L` is stored by columns with the unit diagonal first in each column and
 /// strictly lower entries sorted by row index. `D` stores the pivots in
 /// elimination order; `perm[old_index] = new_index` encodes `P`.
+#derive(Debug)
 pub struct LdltFactor {
-  n : Int
-  perm : Array[Int]
-  l_col_ptr : Array[Int]
-  l_row_idx : Array[Int]
+  n : Int32
+  perm : Array[Int32]
+  l_col_ptr : Array[Int32]
+  l_row_idx : Array[Int32]
   l_vals : Array[Double]
   d_vals : Array[Double]
-  inertia_pos : Int
-  inertia_neg : Int
-  inertia_zero : Int
-  det_sign : Int
+  inertia_pos : Int32
+  inertia_neg : Int32
+  inertia_zero : Int32
+  det_sign : Int32
   log_abs_det : Double
-} derive(Debug)
+}
 
 ///|
 /// Matrix dimension `n`.
-pub fn LdltFactor::n(self : LdltFactor) -> Int {
+pub fn LdltFactor::n(self : LdltFactor) -> Int32 {
   self.n
 }
 
 ///|
 /// Number of stored entries across `L` (including its unit diagonal) and `D`.
-pub fn LdltFactor::nnz(self : LdltFactor) -> Int {
+pub fn LdltFactor::nnz(self : LdltFactor) -> Int32 {
   self.l_vals.length() + self.d_vals.length()
 }
 
@@ -45,7 +46,7 @@ pub fn LdltFactor::nnz(self : LdltFactor) -> Int {
 /// The returned triple is the number of positive, negative, and zero pivots.
 /// Zero pivots are rejected during factorization by `SingularPivot`, so the
 /// third component is zero for every successfully constructed factor.
-pub fn LdltFactor::inertia(self : LdltFactor) -> (Int, Int, Int) {
+pub fn LdltFactor::inertia(self : LdltFactor) -> (Int32, Int32, Int32) {
   (self.inertia_pos, self.inertia_neg, self.inertia_zero)
 }
 
@@ -53,7 +54,7 @@ pub fn LdltFactor::inertia(self : LdltFactor) -> (Int, Int, Int) {
 /// Returns `(log(|det(P A P^T)|), sign(det(P A P^T)))`; since
 /// `det(P A P^T) = det(A)`, this is `(log(|det(A)|), sign(det(A)))`.
 /// For an empty 0x0 matrix returns `(0.0, 1)`.
-pub fn LdltFactor::log_abs_determinant(self : LdltFactor) -> (Double, Int) {
+pub fn LdltFactor::log_abs_determinant(self : LdltFactor) -> (Double, Int32) {
   (self.log_abs_det, self.det_sign)
 }
 
@@ -137,7 +138,7 @@ fn ldlt_factor_core(
   }
   @err.check_workspace_capacity(4L * n.to_int64() + a.nnz().to_int64() + 16L)
   // Preference order: natural or AMD fill-reducing order.
-  let init_order : Array[Int] = Array::make(n, 0)
+  let init_order : Array[Int32] = Array::make(n, 0)
   if use_amd {
     let perm_a = @reorder.approximate_minimum_degree(a)
     for i = 0; i < n; i = i + 1 {
@@ -152,7 +153,7 @@ fn ldlt_factor_core(
   let aci = a.col_idx()
   let ava = a.vals()
   let diag : Array[Double] = Array::make(n, 0.0)
-  let rows : Array[Map[Int, Double]] = Array::makei(n, _ => {})
+  let rows : Array[Map[Int32, Double]] = Array::makei(n, _ => {})
   // Read the symmetric matrix: upper entries take precedence, with
   // lower-triangle fallback for half-stored input.
   for i = 0; i < n; i = i + 1 {
@@ -173,9 +174,9 @@ fn ldlt_factor_core(
     }
   }
   let active : Array[Bool] = Array::make(n, true)
-  let perm : Array[Int] = Array::make(n, 0)
+  let perm : Array[Int32] = Array::make(n, 0)
   let d_vals : Array[Double] = Array::make(n, 0.0)
-  let l_cols_rows : Array[Array[Int]] = Array::makei(n, _ => [])
+  let l_cols_rows : Array[Array[Int32]] = Array::makei(n, _ => [])
   let l_cols_vals : Array[Array[Double]] = Array::makei(n, _ => [])
   let mut pref_ptr = 0
   let mut pos_count = 0
@@ -243,7 +244,7 @@ fn ldlt_factor_core(
       zero_count = zero_count + 1
     }
     // Collect active neighbours of the pivot from the dynamic Schur matrix.
-    let nbr_idx : Array[Int] = []
+    let nbr_idx : Array[Int32] = []
     let nbr_val : Array[Double] = []
     for key in rows[pivot].keys() {
       if active[key] {
@@ -259,7 +260,7 @@ fn ldlt_factor_core(
     }
     let m = nbr_idx.length()
     let l_full : Array[Double] = Array::make(m, 0.0)
-    let l_rows : Array[Int] = []
+    let l_rows : Array[Int32] = []
     let l_vals_col : Array[Double] = []
     for t = 0; t < m; t = t + 1 {
       let li = nbr_val[t] / d
@@ -329,8 +330,8 @@ fn ldlt_factor_core(
   @err.check_workspace_capacity(
     2L * factor_l_len.to_int64() + 5L * n.to_int64() + 16L,
   )
-  let l_col_ptr : Array[Int] = Array::make(n + 1, 0)
-  let l_row_idx : Array[Int] = Array::make(factor_l_len, 0)
+  let l_col_ptr : Array[Int32] = Array::make(n + 1, 0)
+  let l_row_idx : Array[Int32] = Array::make(factor_l_len, 0)
   let l_vals : Array[Double] = Array::make(factor_l_len, 0.0)
   let mut out_pos = 0
   for step = 0; step < n; step = step + 1 {
@@ -341,7 +342,7 @@ fn ldlt_factor_core(
     let lv = l_cols_vals[step]
     let len = lr.length()
     if len > 1 {
-      let ord : Array[Int] = Array::makei(len, k => k)
+      let ord : Array[Int32] = Array::makei(len, k => k)
       ord.sort_by((x, y) => perm[lr[x]].compare(perm[lr[y]]))
       for idx in ord {
         l_row_idx[out_pos] = perm[lr[idx]]

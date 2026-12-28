@@ -8,6 +8,7 @@
 
 ///|
 /// Selection criterion for which eigenvalues to return.
+#derive(Debug, Eq)
 pub(all) enum WhichEigen {
   /// Largest algebraic eigenvalues (rightmost on the real line).
   LargestAlgebraic
@@ -15,10 +16,11 @@ pub(all) enum WhichEigen {
   SmallestAlgebraic
   /// Largest eigenvalues by absolute value.
   LargestMagnitude
-} derive(Debug, Eq)
+}
 
 ///|
 /// Result of a sparse symmetric eigenvalue computation.
+#derive(Debug)
 pub(all) struct EigenResult {
   /// Computed eigenvalues ordered according to the requested selection mode.
   values : Array[Double]
@@ -27,10 +29,10 @@ pub(all) struct EigenResult {
   /// True residual norms `||A v_i - lambda_i v_i||_2` for each returned pair.
   residuals : Array[Double]
   /// Number of returned eigenpairs meeting the convergence tolerance.
-  converged : Int
+  converged : Int32
   /// Number of Lanczos or power iterations performed.
-  iterations : Int
-} derive(Debug)
+  iterations : Int32
+}
 
 ///|
 /// Deterministic MINSTD Lehmer generator for starting vectors.
@@ -39,7 +41,7 @@ priv struct SeedRng {
 }
 
 ///|
-fn SeedRng::new(seed : Int) -> SeedRng {
+fn SeedRng::new(seed : Int32) -> SeedRng {
   let raw = (seed.to_int64() & 0x7fffffffL) % 2147483647L
   { state: if raw == 0L { 1L } else { raw }, }
 }
@@ -142,8 +144,8 @@ fn tridiag_sym_eigen(
 
 ///|
 /// Return indices sorting eigenvalues according to `which` (best first).
-fn select_order(evals : Array[Double], which : WhichEigen) -> Array[Int] {
-  let idx : Array[Int] = Array::makei(evals.length(), i => i)
+fn select_order(evals : Array[Double], which : WhichEigen) -> Array[Int32] {
+  let idx : Array[Int32] = Array::makei(evals.length(), i => i)
   match which {
     LargestAlgebraic => idx.sort_by((i, j) => evals[j].compare(evals[i]))
     SmallestAlgebraic => idx.sort_by((i, j) => evals[i].compare(evals[j]))
@@ -158,7 +160,7 @@ fn select_order(evals : Array[Double], which : WhichEigen) -> Array[Int] {
 fn reorthogonalize(
   w : Array[Double],
   basis : Array[Array[Double]],
-  count : Int,
+  count : Int32,
 ) -> Unit raise @err.SparseError {
   let n = w.length()
   for _pass = 0; _pass < 2; _pass = _pass + 1 {
@@ -176,9 +178,9 @@ fn reorthogonalize(
 /// Build a normalized random vector orthogonal to `basis[0..count)`.
 fn fresh_orthogonal_vector(
   rng : SeedRng,
-  n : Int,
+  n : Int32,
   basis : Array[Array[Double]],
-  count : Int,
+  count : Int32,
 ) -> Array[Double] raise @err.SparseError {
   for _attempt = 0; _attempt < 8; _attempt = _attempt + 1 {
     let v : Array[Double] = Array::makei(n, _ => rng.uniform_sym())
@@ -229,14 +231,14 @@ fn eigenpair_residual(
 ///|
 /// Core symmetric Lanczos iteration over an arbitrary symmetric operator `op`.
 fn lanczos_core(
-  n : Int,
+  n : Int32,
   op : (Array[Double]) -> Array[Double] raise @err.SparseError,
-  k : Int,
+  k : Int32,
   which : WhichEigen,
-  max_iter : Int,
+  max_iter : Int32,
   tol : Double,
-  seed : Int,
-) -> (Array[Double], Array[Array[Double]], Int) raise @err.SparseError {
+  seed : Int32,
+) -> (Array[Double], Array[Array[Double]], Int32) raise @err.SparseError {
   let rng = SeedRng::new(seed)
   let m_cap = if max_iter < n { max_iter } else { n }
   @err.check_workspace_capacity(
@@ -353,11 +355,11 @@ fn lanczos_core(
 /// Lanczos iteration with full reorthogonalization.
 pub fn lanczos(
   a : @csr.Csr[Double],
-  k : Int,
-  which? : WhichEigen = WhichEigen::LargestAlgebraic,
-  max_iter? : Int = 300,
-  tol? : Double = 1.0e-10,
-  seed? : Int = 42,
+  k : Int32,
+  which~ : WhichEigen = WhichEigen::LargestAlgebraic,
+  max_iter~ : Int32 = 300,
+  tol~ : Double = 1.0e-10,
+  seed~ : Int32 = 42,
 ) -> EigenResult raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -444,8 +446,8 @@ fn shift_matrix(a : @csr.Csr[Double], sigma : Double) -> @csr.Csr[Double] {
   let rp = a.row_ptr()
   let ci = a.col_idx()
   let va = a.vals()
-  let new_rp : Array[Int] = Array::make(n + 1, 0)
-  let new_ci : Array[Int] = Array(capacity=va.length() + n)
+  let new_rp : Array[Int32] = Array::make(n + 1, 0)
+  let new_ci : Array[Int32] = Array(capacity=va.length() + n)
   let new_va : Array[Double] = Array(capacity=va.length() + n)
   for i = 0; i < n; i = i + 1 {
     let mut inserted_diag = false
@@ -482,10 +484,10 @@ fn shift_matrix(a : @csr.Csr[Double], sigma : Double) -> @csr.Csr[Double] {
 pub fn lanczos_shift_invert(
   a : @csr.Csr[Double],
   sigma : Double,
-  k : Int,
-  max_iter? : Int = 300,
-  tol? : Double = 1.0e-10,
-  seed? : Int = 42,
+  k : Int32,
+  max_iter~ : Int32 = 300,
+  tol~ : Double = 1.0e-10,
+  seed~ : Int32 = 42,
 ) -> EigenResult raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())
@@ -598,9 +600,9 @@ pub fn lanczos_shift_invert(
 /// Dominant eigenpair `(lambda, vector, residual, converged)` via power iteration.
 pub fn power_iteration(
   a : @csr.Csr[Double],
-  max_iter? : Int = 1000,
-  tol? : Double = 1.0e-10,
-  seed? : Int = 42,
+  max_iter~ : Int32 = 1000,
+  tol~ : Double = 1.0e-10,
+  seed~ : Int32 = 42,
 ) -> (Double, Array[Double], Double, Bool) raise @err.SparseError {
   if a.nrows() != a.ncols() {
     raise @err.SparseError::NotSquare(a.nrows(), a.ncols())

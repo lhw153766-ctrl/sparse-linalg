@@ -7,7 +7,7 @@
 //   moon run examples/sparse_lu
 
 ///|
-const GRID : Int = 20
+const GRID : Int32 = 20
 
 ///|
 fn main raise {

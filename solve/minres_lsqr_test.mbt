@@ -43,8 +43,8 @@ test "minres solves symmetric indefinite saddle-point system" {
 test "minres supports Jacobi and IC(0) preconditioners on shifted SPD grid" {
   let n = 100
   let k = 10
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   for r = 0; r < k; r = r + 1 {
     for c = 0; c < k; c = c + 1 {

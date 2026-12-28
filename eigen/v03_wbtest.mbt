@@ -47,8 +47,8 @@ test "arnoldi_eigen recovers real and complex conjugate eigenpairs accurately" {
   // Block diagonal of 2x2 rotation/scaling [[1, -2], [2, 1]] (1 +- 2i) and
   // a tridiagonal nonsymmetric block.
   let n = 10
-  let rp : Array[Int] = Array::make(n + 1, 0)
-  let ci : Array[Int] = []
+  let rp : Array[Int32] = Array::make(n + 1, 0)
+  let ci : Array[Int32] = []
   let va : Array[Double] = []
   // Block (0, 1): [[1, -3], [3, 1]] -> 1 +- 3i (|lambda| = sqrt(10) ≈ 3.1623).
   ci.push(0)
@@ -99,11 +99,11 @@ test "arnoldi_eigen recovers real and complex conjugate eigenpairs accurately" {
 test "lanczos_generalized and shift-invert match analytical generalized spectrum" {
   // 1D Dirichlet Laplacian A with non-uniform diagonal mass matrix M.
   let n = 16
-  let arp : Array[Int] = Array::make(n + 1, 0)
-  let aci : Array[Int] = []
+  let arp : Array[Int32] = Array::make(n + 1, 0)
+  let aci : Array[Int32] = []
   let ava : Array[Double] = []
-  let mrp : Array[Int] = Array::make(n + 1, 0)
-  let mci : Array[Int] = []
+  let mrp : Array[Int32] = Array::make(n + 1, 0)
+  let mci : Array[Int32] = []
   let mva : Array[Double] = []
   for i = 0; i < n; i = i + 1 {
     if i > 0 {
